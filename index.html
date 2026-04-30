@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Laurent Tandika - Computer Engineer portfolio and CV.">
   <title>Laurent Tandika | Computer Engineer</title>
+  <script>document.documentElement.classList.add("js");</script>
   <style>
     :root {
       --ink: #172026;
@@ -467,6 +468,379 @@
       gap: 18px;
     }
 
+    body {
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    .site-header,
+    main,
+    .footer {
+      position: relative;
+      z-index: 1;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(23, 32, 38, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(23, 32, 38, 0.04) 1px, transparent 1px);
+      background-size: 42px 42px;
+      mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.9), transparent 82%);
+      animation: gridDrift 22s linear infinite;
+    }
+
+    ::selection {
+      color: #ffffff;
+      background: var(--teal);
+    }
+
+    .site-header {
+      background: rgba(247, 248, 245, 0.76);
+      box-shadow: 0 14px 40px rgba(23, 32, 38, 0.04);
+    }
+
+    .brand-mark {
+      background: linear-gradient(135deg, rgba(0, 127, 122, 0.95), rgba(23, 32, 38, 1));
+      box-shadow: 0 14px 30px rgba(0, 127, 122, 0.24);
+    }
+
+    .nav-links a {
+      position: relative;
+      padding: 6px 0;
+    }
+
+    .nav-links a::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      height: 2px;
+      background: var(--teal);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .nav-links a:hover::after {
+      transform: scaleX(1);
+    }
+
+    .hero {
+      position: relative;
+    }
+
+    .hero::before,
+    .hero::after {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      border: 1px solid rgba(23, 32, 38, 0.08);
+      border-radius: var(--radius);
+      transform: rotate(-8deg);
+    }
+
+    .hero::before {
+      top: 12%;
+      right: 23%;
+      width: 90px;
+      height: 90px;
+      animation: floatShape 7s ease-in-out infinite;
+    }
+
+    .hero::after {
+      bottom: 16%;
+      left: -10px;
+      width: 58px;
+      height: 58px;
+      border-color: rgba(196, 138, 44, 0.28);
+      animation: floatShape 8s ease-in-out 1.2s infinite reverse;
+    }
+
+    .hero > div:first-child {
+      animation: fadeUp 760ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+
+    h1,
+    h2 {
+      text-wrap: balance;
+    }
+
+    .button,
+    .contact-item,
+    .skill-group,
+    .timeline-item,
+    .education-card,
+    .language-card,
+    .stat,
+    .portrait-card {
+      transition:
+        transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
+        box-shadow 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
+        border-color 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
+        background 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .button {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .button::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+      pointer-events: none;
+      transform: translateX(-110%);
+      transition: transform 520ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .button:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 16px 34px rgba(23, 32, 38, 0.16);
+    }
+
+    .button:hover::before {
+      transform: translateX(110%);
+    }
+
+    .portrait-wrap {
+      animation: fadeUp 900ms cubic-bezier(0.2, 0.8, 0.2, 1) 140ms both;
+    }
+
+    .portrait-wrap::before {
+      content: "";
+      position: absolute;
+      top: -18px;
+      right: -18px;
+      bottom: 52px;
+      left: 28px;
+      z-index: -1;
+      border: 1px solid rgba(0, 127, 122, 0.22);
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.26);
+      transform: rotate(3deg);
+    }
+
+    .portrait-card:hover {
+      transform: translateY(-8px) rotate(-1deg);
+      box-shadow: 0 30px 90px rgba(23, 32, 38, 0.2);
+    }
+
+    .portrait-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(115deg, transparent 28%, rgba(255, 255, 255, 0.28), transparent 46%);
+      pointer-events: none;
+      transform: translateX(-120%);
+      animation: imageSheen 5.6s ease-in-out infinite;
+    }
+
+    .portrait-fallback {
+      animation: pulseInitials 4s ease-in-out infinite;
+    }
+
+    .portrait-caption {
+      box-shadow: 0 20px 50px rgba(23, 32, 38, 0.22);
+      z-index: 2;
+    }
+
+    .stat:hover,
+    .contact-item:hover,
+    .skill-group:hover,
+    .timeline-item:hover,
+    .education-card:hover,
+    .language-card:hover {
+      transform: translateY(-7px);
+      border-color: rgba(0, 127, 122, 0.28);
+      box-shadow: 0 24px 70px rgba(23, 32, 38, 0.14);
+    }
+
+    .contact-item,
+    .skill-group,
+    .timeline-item,
+    .education-card,
+    .language-card {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.72));
+      backdrop-filter: blur(18px);
+    }
+
+    .contact-item::before,
+    .skill-group::before,
+    .timeline-item::before,
+    .education-card::before,
+    .language-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 0;
+      left: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--teal), var(--gold), var(--coral));
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .contact-item:hover::before,
+    .skill-group:hover::before,
+    .timeline-item:hover::before,
+    .education-card:hover::before,
+    .language-card:hover::before {
+      transform: scaleX(1);
+    }
+
+    .tag {
+      background: rgba(255, 255, 255, 0.88);
+      transition:
+        transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+        background 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+        color 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+        border-color 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .tag:hover {
+      color: #ffffff;
+      border-color: var(--teal);
+      background: var(--teal);
+      transform: translateY(-2px);
+    }
+
+    .timeline-meta {
+      position: relative;
+      padding-left: 18px;
+    }
+
+    .timeline-meta::before {
+      content: "";
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      left: 0;
+      width: 4px;
+      border-radius: 999px;
+      background: linear-gradient(var(--teal), var(--gold));
+    }
+
+    .feature-band {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .feature-band::before {
+      content: "";
+      position: absolute;
+      inset: -70% auto auto 52%;
+      width: 420px;
+      height: 420px;
+      background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.16) 0 2px, transparent 2px 12px);
+      transform: rotate(12deg);
+      opacity: 0.45;
+      animation: bandSweep 13s linear infinite alternate;
+    }
+
+    .feature-band > * {
+      position: relative;
+    }
+
+    .js .reveal {
+      opacity: 0;
+      transform: translateY(26px);
+      transition: opacity 680ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 680ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .js .reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(28px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes gridDrift {
+      from {
+        background-position: 0 0;
+      }
+      to {
+        background-position: 42px 42px;
+      }
+    }
+
+    @keyframes floatShape {
+      0%,
+      100% {
+        transform: translateY(0) rotate(-8deg);
+      }
+      50% {
+        transform: translateY(-18px) rotate(5deg);
+      }
+    }
+
+    @keyframes imageSheen {
+      0%,
+      52% {
+        transform: translateX(-120%);
+      }
+      72%,
+      100% {
+        transform: translateX(120%);
+      }
+    }
+
+    @keyframes pulseInitials {
+      0%,
+      100% {
+        opacity: 0.72;
+        transform: scale(1);
+      }
+      50% {
+        opacity: 0.42;
+        transform: scale(1.04);
+      }
+    }
+
+    @keyframes bandSweep {
+      from {
+        transform: translateX(-30px) rotate(12deg);
+      }
+      to {
+        transform: translateX(30px) rotate(12deg);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 1ms !important;
+      }
+
+      .reveal {
+        opacity: 1;
+        transform: none;
+      }
+    }
+
     @media (max-width: 900px) {
       .nav {
         align-items: flex-start;
@@ -563,6 +937,11 @@
       .language-card {
         box-shadow: none;
       }
+
+      .reveal {
+        opacity: 1;
+        transform: none;
+      }
     }
   </style>
 </head>
@@ -634,7 +1013,7 @@
             </p>
           </div>
         </div>
-        <div class="feature-band">
+        <div class="feature-band reveal">
           <h2>Focused on dependable platforms for health data, enterprise workflows, and reporting operations.</h2>
           <p>
             Strong background in software development, system integration, dashboarding, role-based access control, database optimization, and collaboration with Monitoring &amp; Evaluation teams.
@@ -654,7 +1033,7 @@
         </div>
 
         <div class="skills-grid">
-          <article class="skill-group">
+          <article class="skill-group reveal">
             <h3>Programming Languages</h3>
             <div class="tags">
               <span class="tag">Java</span>
@@ -667,7 +1046,7 @@
             </div>
           </article>
 
-          <article class="skill-group">
+          <article class="skill-group reveal">
             <h3>Frameworks &amp; Technologies</h3>
             <div class="tags">
               <span class="tag">Spring Boot</span>
@@ -682,7 +1061,7 @@
             </div>
           </article>
 
-          <article class="skill-group">
+          <article class="skill-group reveal">
             <h3>Databases</h3>
             <div class="tags">
               <span class="tag">PostgreSQL</span>
@@ -694,7 +1073,7 @@
             </div>
           </article>
 
-          <article class="skill-group">
+          <article class="skill-group reveal">
             <h3>Systems &amp; Integration</h3>
             <div class="tags">
               <span class="tag">REST APIs</span>
@@ -723,7 +1102,7 @@
         </div>
 
         <div class="timeline">
-          <article class="timeline-item">
+          <article class="timeline-item reveal">
             <div class="timeline-meta">
               <span>Oct 2022 - Present</span>
               MSPH Tanzania LLC (ICAP)<br>Dar es Salaam
@@ -742,7 +1121,7 @@
             </div>
           </article>
 
-          <article class="timeline-item">
+          <article class="timeline-item reveal">
             <div class="timeline-meta">
               <span>Sep 2019 - Sep 2022</span>
               Software Development &amp; Consulting
@@ -758,7 +1137,7 @@
             </div>
           </article>
 
-          <article class="timeline-item">
+          <article class="timeline-item reveal">
             <div class="timeline-meta">
               <span>Aug 2016 - Aug 2019</span>
               Quality Group<br>Dar es Salaam
@@ -788,12 +1167,12 @@
         </div>
 
         <div class="two-column">
-          <article class="education-card">
+          <article class="education-card reveal">
             <h3>Bachelor of Science in Computer Engineering</h3>
             <p>University of Dodoma, Tanzania</p>
             <p>Graduated: 2015 | GPA: 3.4</p>
           </article>
-          <article class="language-card">
+          <article class="language-card reveal">
             <h3>Languages</h3>
             <p>Swahili - Native</p>
             <p>English - Upper Intermediate (B2)</p>
@@ -814,19 +1193,19 @@
         </div>
 
         <div class="contact-grid">
-          <a class="contact-item" href="mailto:mr.laurenttandika@gmail.com">
+          <a class="contact-item reveal" href="mailto:mr.laurenttandika@gmail.com">
             <span>Email</span>
             <strong>mr.laurenttandika@gmail.com</strong>
           </a>
-          <a class="contact-item" href="tel:+255713380217">
+          <a class="contact-item reveal" href="tel:+255713380217">
             <span>Phone</span>
             <strong>+255 713 380 217</strong>
           </a>
-          <a class="contact-item" href="https://github.com/laurenttandika" target="_blank" rel="noreferrer">
+          <a class="contact-item reveal" href="https://github.com/laurenttandika" target="_blank" rel="noreferrer">
             <span>GitHub</span>
             <strong>github.com/laurenttandika</strong>
           </a>
-          <div class="contact-item">
+          <div class="contact-item reveal">
             <span>Location</span>
             <strong>Dar es Salaam, Tanzania</strong>
           </div>
@@ -841,5 +1220,26 @@
       <span>Built as a static HTML page. Add your photo as <strong>profile.jpg</strong>.</span>
     </div>
   </footer>
+  <script>
+    const revealItems = document.querySelectorAll(".reveal");
+
+    if ("IntersectionObserver" in window) {
+      const revealObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            revealObserver.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.14 });
+
+      revealItems.forEach((item, index) => {
+        item.style.transitionDelay = `${Math.min(index * 55, 260)}ms`;
+        revealObserver.observe(item);
+      });
+    } else {
+      revealItems.forEach((item) => item.classList.add("is-visible"));
+    }
+  </script>
 </body>
 </html>
