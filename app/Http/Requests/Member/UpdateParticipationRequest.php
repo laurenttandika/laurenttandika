@@ -20,7 +20,7 @@ class UpdateParticipationRequest extends FormRequest
 
         return [
             'public_display_consent' => ['nullable', 'boolean'],
-            'document' => $event->requires_id && $event->editing_enabled ? $this->documentRules(required: false) : ['exclude'],
+            ...$this->eventDocumentRules($event, fn () => false),
         ];
     }
 }

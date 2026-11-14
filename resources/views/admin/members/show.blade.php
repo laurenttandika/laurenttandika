@@ -17,7 +17,11 @@
                             </div>
                             <div class="flex items-center gap-3">
                                 <span class="font-semibold whitespace-nowrap tabular-nums">{{ Money::tzs($summary->paidAmount) }}@if ($summary->hasObligation())<span class="font-normal text-stone-400"> / {{ number_format($summary->expectedAmount) }}</span>@endif</span>
-                                @if ($summary->status())<x-status-badge :status="$summary->status()" />@endif
+                                @if (! $participation->isApproved())
+                                    <x-status-badge :status="$participation->status" />
+                                @elseif ($summary->status())
+                                    <x-status-badge :status="$summary->status()" />
+                                @endif
                             </div>
                         </a>
                     </li>
@@ -37,10 +41,20 @@
                     <dd>
                         @if (! $member->canLogIn())
                             <span class="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-semibold text-stone-600">Haina simu</span>
-                        @elseif ($member->hasActivatedAccount())
-                            <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Imewashwa</span>
-                        @else
+                        @elseif ($member->uses_default_password)
                             <span class="rounded-full bg-gold-50 px-2.5 py-0.5 text-xs font-semibold text-gold-700">Nenosiri la mwanzo</span>
+                        @else
+                            <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Nenosiri binafsi</span>
+                        @endif
+                    </dd>
+                </div>
+                <div class="flex justify-between gap-3">
+                    <dt class="text-stone-500">Uthibitisho</dt>
+                    <dd>
+                        @if ($member->canManageSensitiveDetails())
+                            <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Imethibitishwa</span>
+                        @else
+                            <span class="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-semibold text-stone-600">Haijathibitishwa</span>
                         @endif
                     </dd>
                 </div>
@@ -49,11 +63,20 @@
             </dl>
             @if ($member->canLogIn())
                 <form method="POST" action="{{ route('admin.members.reset-password', $member) }}" class="mt-4"
-                      x-data="submitOnce('Rudisha nenosiri kuwa {{ \App\Models\Member::defaultPassword($member->full_name) }}?')" @submit="submit">
+                      x-data="submitOnce('Rudisha nenosiri kuwa {{ \App\Models\Member::DEFAULT_PASSWORD }}?')" @submit="submit">
                     @csrf
                     <button type="submit" class="btn-gold w-full" :disabled="submitting"><x-icon name="refresh-ccw" class="size-4" /> Rudisha Nenosiri</button>
                 </form>
-                <p class="mt-2 text-xs text-stone-500">Litakuwa jina la kwanza kwa herufi kubwa; atalazimika kulibadilisha.</p>
+                <p class="mt-2 text-xs text-stone-500">Litakuwa {{ \App\Models\Member::DEFAULT_PASSWORD }}. Hatalazimika kulibadilisha.</p>
+
+                @if (! $member->canManageSensitiveDetails())
+                    <form method="POST" action="{{ route('admin.members.verify', $member) }}" class="mt-4"
+                          x-data="submitOnce('Umethibitisha kuwa huyu ndiye mwenye akaunti na anatumia nenosiri lake binafsi?')" @submit="submit">
+                        @csrf
+                        <button type="submit" class="btn-secondary w-full" :disabled="submitting"><x-icon name="shield-check" class="size-4" /> Thibitisha Akaunti</button>
+                    </form>
+                    <p class="mt-2 text-xs text-stone-500">Thibitisha baada ya kuongea na mwanachama mwenyewe (ana kwa ana au kwa simu yake). Akaunti iliyothibitishwa inaweza kubadilisha nyaraka na namba ya simu.</p>
+                @endif
             @endif
         </section>
 

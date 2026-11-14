@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\MembershipStatus;
 use App\Models\Event;
 use App\Models\Member;
 use App\Models\Participant;
@@ -23,12 +24,23 @@ class ParticipantFactory extends Factory
         return [
             'event_id' => Event::factory()->fixed(),
             'member_id' => Member::factory(),
+            'status' => MembershipStatus::Approved,
             'registration_reference' => 'UWK-'.Str::upper(Str::random(6)),
             'expected_amount' => 40000,
             'public_display_consent' => false,
             'consent_recorded_at' => now(),
             'registered_at' => now(),
         ];
+    }
+
+    public function pending(): static
+    {
+        return $this->state(fn () => ['status' => MembershipStatus::Pending]);
+    }
+
+    public function rejected(string $reason = 'Nafasi zimejaa'): static
+    {
+        return $this->state(fn () => ['status' => MembershipStatus::Rejected, 'rejection_reason' => $reason, 'reviewed_at' => now()]);
     }
 
     public function publiclyListed(): static

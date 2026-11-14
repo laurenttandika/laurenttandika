@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\DocumentType;
 use App\Models\IdentityDocument;
 use App\Models\Participant;
 use Illuminate\Http\UploadedFile;
@@ -13,16 +14,17 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
- * Stores identification documents on a private disk with random filenames.
- * File paths are never derived from user input.
+ * Stores participants' documents (ID images and other required documents)
+ * on a private disk with random filenames. File paths are never derived
+ * from user input; files are only served through authorised endpoints.
  */
 class IdentityDocuments
 {
     /**
-     * Store (or replace) the participant's single identification document.
+     * Store (or replace) the participant's document of the given type.
      * The previous file is only deleted after the database change commits.
      */
-    public function store(Participant $participant, UploadedFile $file): IdentityDocument
+    public function store(Participant $participant, UploadedFile $file, DocumentType $type = DocumentType::Id): IdentityDocument
     {
         $disk = $this->diskName();
         $mime = (string) $file->getMimeType();
@@ -31,15 +33,15 @@ class IdentityDocuments
         $path = $file->storeAs('', Str::random(40).'.'.$extension, ['disk' => $disk]);
 
         if ($path === false) {
-            throw new RuntimeException('The identification document could not be stored.');
+            throw new RuntimeException('The document could not be stored.');
         }
 
         try {
-            $previous = DB::transaction(function () use ($participant, $file, $disk, $path, $mime) {
-                $existing = $participant->identityDocument()->first();
+            $previous = DB::transaction(function () use ($participant, $file, $disk, $path, $mime, $type) {
+                $existing = $participant->documents()->where('type', $type->value)->first();
                 $previous = $existing ? ['disk' => $existing->storage_disk, 'path' => $existing->storage_path] : null;
 
-                $participant->identityDocument()->updateOrCreate([], [
+                $participant->documents()->updateOrCreate(['type' => $type->value], [
                     'storage_disk' => $disk,
                     'storage_path' => $path,
                     'original_filename' => $this->safeOriginalName($file),
@@ -61,8 +63,10 @@ class IdentityDocuments
         }
 
         $participant->unsetRelation('identityDocument');
+        $participant->unsetRelation('otherDocument');
+        $participant->unsetRelation('documents');
 
-        return $participant->identityDocument()->firstOrFail();
+        return $participant->documents()->where('type', $type->value)->firstOrFail();
     }
 
     public function delete(IdentityDocument $document): void
@@ -83,7 +87,7 @@ class IdentityDocuments
         $this->assertAllowedDisk($document->storage_disk);
 
         $extension = config('uwaka.documents.allowed_mimes')[$document->mime_type] ?? 'bin';
-        $filename = 'kitambulisho-'.$document->loadMissing('participant')->participant->registration_reference.'.'.$extension;
+        $filename = $document->type->filenamePrefix().'-'.$document->loadMissing('participant')->participant->registration_reference.'.'.$extension;
 
         return Storage::disk($document->storage_disk)->response(
             $document->storage_path,
@@ -132,6 +136,6 @@ class IdentityDocuments
         $name = basename(str_replace('\\', '/', (string) $file->getClientOriginalName()));
         $name = (string) preg_replace('/[^\pL\pN\.\-_ ]+/u', '', $name);
 
-        return Str::limit($name !== '' ? $name : 'kitambulisho', 200, '');
+        return Str::limit($name !== '' ? $name : 'nyaraka', 200, '');
     }
 }

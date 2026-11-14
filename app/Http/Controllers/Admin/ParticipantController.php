@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\DocumentType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateParticipantRequest;
 use App\Models\Participant;
@@ -23,7 +24,8 @@ class ParticipantController extends Controller
         $participant->load([
             'event',
             'member',
-            'identityDocument',
+            'documents',
+            'reviewer:id,name',
             'payments' => fn ($query) => $query->with(['recorder:id,name', 'reverser:id,name'])->latest('payment_date')->latest('id'),
         ]);
 
@@ -39,7 +41,7 @@ class ParticipantController extends Controller
     {
         Gate::authorize('update', $participant);
 
-        $participant->load(['event', 'member', 'identityDocument']);
+        $participant->load(['event', 'member', 'documents']);
 
         return view('admin.participants.edit', ['participant' => $participant, 'event' => $participant->event]);
     }
@@ -73,9 +75,9 @@ class ParticipantController extends Controller
                 $activity->log('participant.updated', $participant, $old, $changes);
             }
 
-            if ($request->validated('document') !== null) {
-                $documents->store($participant, $request->validated('document'));
-                $activity->log('participant.document_replaced', $participant);
+            foreach ($request->uploadedDocuments() as $type => $file) {
+                $documents->store($participant, $file, DocumentType::from($type));
+                $activity->log('participant.document_replaced', $participant, newValues: ['type' => $type]);
             }
         });
 
@@ -86,13 +88,17 @@ class ParticipantController extends Controller
     {
         Gate::authorize('viewDocument', $participant);
 
-        $document = $participant->identityDocument;
+        $type = DocumentType::tryFrom($request->string('aina', DocumentType::Id->value)->toString());
+
+        abort_if($type === null, 404);
+
+        $document = $participant->document($type);
 
         abort_if($document === null || ! $documents->exists($document), 404);
 
         $download = $request->boolean('download');
 
-        $activity->log('participant.document_viewed', $participant, newValues: ['download' => $download]);
+        $activity->log('participant.document_viewed', $participant, newValues: ['type' => $type->value, 'download' => $download]);
 
         return $documents->response($document, $download);
     }

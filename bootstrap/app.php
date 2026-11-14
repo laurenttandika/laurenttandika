@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Middleware\EnsureAdminIsActive;
-use App\Http\Middleware\EnsureMemberPasswordChanged;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -20,7 +19,6 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->alias([
-            'member.password_changed' => EnsureMemberPasswordChanged::class,
             'admin.active' => EnsureAdminIsActive::class,
         ]);
 

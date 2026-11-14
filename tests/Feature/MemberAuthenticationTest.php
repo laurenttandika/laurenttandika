@@ -1,50 +1,64 @@
 <?php
 
 use App\Models\Member;
+use Illuminate\Support\Facades\Hash;
 
 beforeEach(function () {
     $this->member = Member::factory()->create(['full_name' => 'Maria Goreti Mushi', 'phone_number' => '+255712345678']);
 });
 
-test('new members start with their first name in capitals as the password', function () {
-    $this->post(route('member.login.store'), ['phone_number' => '0712 345 678', 'password' => 'MARIA'])
-        ->assertRedirect(route('member.password.edit'));
+test('new accounts start with the default password 12345678 and go straight in', function () {
+    $this->post(route('member.login.store'), ['phone_number' => '0712 345 678', 'password' => '12345678'])
+        ->assertRedirect(route('member.dashboard'));
 
     $this->assertAuthenticatedAs($this->member, 'member');
 });
 
-test('members using the default password must change it before anything else', function () {
+test('members are never forced to change their password', function () {
     actingAsMember($this->member->fresh());
 
-    $this->get(route('member.dashboard'))->assertRedirect(route('member.password.edit'));
-    $this->get(route('member.profile.edit'))->assertRedirect(route('member.password.edit'));
-    $this->get(route('member.password.edit'))->assertOk()->assertSee('Weka nenosiri lako jipya');
+    expect($this->member->fresh()->uses_default_password)->toBeTrue();
+
+    $this->get(route('member.dashboard'))->assertOk();
+    $this->get(route('member.profile.edit'))->assertOk();
+    $this->get(route('member.password.edit'))->assertOk()->assertSee('Si lazima kubadilisha nenosiri');
 });
 
-test('changing the password unlocks the account', function () {
+test('members can change their password voluntarily', function () {
     actingAsMember($this->member->fresh());
 
     $this->put(route('member.password.update'), [
-        'current_password' => 'MARIA',
-        'password' => 'Mwanga2026',
-        'password_confirmation' => 'Mwanga2026',
+        'current_password' => '12345678',
+        'password' => 'Mwanga',
+        'password_confirmation' => 'Mwanga',
     ])->assertRedirect(route('member.dashboard'));
 
-    expect($this->member->fresh()->must_change_password)->toBeFalse();
-    $this->get(route('member.dashboard'))->assertOk();
+    expect($this->member->fresh())
+        ->uses_default_password->toBeFalse()
+        // Changing away from a shared default password does not prove identity on its own.
+        ->canManageSensitiveDetails()->toBeFalse();
 });
 
-test('the new password cannot be the first name or too short', function (string $password) {
+test('the new password must be at least 4 characters and not the default or first name', function (string $password) {
     actingAsMember($this->member->fresh());
 
     $this->put(route('member.password.update'), [
-        'current_password' => 'MARIA',
+        'current_password' => '12345678',
         'password' => $password,
         'password_confirmation' => $password,
     ])->assertSessionHasErrors('password');
 
-    expect($this->member->fresh()->must_change_password)->toBeTrue();
-})->with(['maria', 'MARIA', 'short']);
+    expect($this->member->fresh()->uses_default_password)->toBeTrue();
+})->with(['maria', 'MARIA', 'abc']);
+
+test('accounts created before the 12345678 default keep their old password', function () {
+    $legacy = Member::factory()->create(['full_name' => 'Yusufu Kombo', 'phone_number' => '+255713222333', 'password' => 'YUSUFU']);
+
+    $this->post(route('member.login.store'), ['phone_number' => '0713222333', 'password' => 'YUSUFU'])
+        ->assertRedirect(route('member.dashboard'));
+
+    expect($legacy->isDefaultPassword('YUSUFU'))->toBeTrue();
+});
 
 test('the current password is required to change it', function () {
     actingAsMember($this->member->fresh());
@@ -103,8 +117,22 @@ test('anyone can create an account with their own password', function () {
     ])->assertRedirect(route('member.dashboard'));
 
     $member = Member::where('phone_number', '+255654111222')->sole();
-    expect($member->must_change_password)->toBeFalse();
+    expect($member)
+        ->uses_default_password->toBeFalse()
+        ->canManageSensitiveDetails()->toBeTrue();
     $this->assertAuthenticatedAs($member, 'member');
+});
+
+test('creating an account without a password uses the default 12345678', function () {
+    $this->post(route('member.signup.store'), [
+        'full_name' => 'Yohana Paulo',
+        'phone_number' => '0654 111 222',
+    ])->assertRedirect(route('member.dashboard'));
+
+    $member = Member::where('phone_number', '+255654111222')->sole();
+    expect(Hash::check('12345678', $member->password))->toBeTrue()
+        ->and($member->uses_default_password)->toBeTrue()
+        ->and($member->canManageSensitiveDetails())->toBeFalse();
 });
 
 test('an existing phone number cannot be used to create another account', function () {

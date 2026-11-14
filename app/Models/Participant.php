@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\ContributionStatus;
+use App\Enums\DocumentType;
+use App\Enums\MembershipStatus;
 use App\Support\ContributionSummary;
 use Database\Factories\ParticipantFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -20,7 +22,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
  * A member's participation in one event, with their expected amount
- * (fixed amount or ahadi; null for voluntary events).
+ * (fixed amount or ahadi; null for voluntary events). Membership approval
+ * (status) and document completion are tracked separately.
  */
 #[Fillable(['registration_reference', 'expected_amount', 'public_display_consent', 'consent_recorded_at', 'registered_at'])]
 #[RouteKey('uuid')]
@@ -48,6 +51,8 @@ class Participant extends Model
     protected function casts(): array
     {
         return [
+            'status' => MembershipStatus::class,
+            'reviewed_at' => 'datetime',
             'expected_amount' => 'integer',
             'public_display_consent' => 'boolean',
             'consent_recorded_at' => 'datetime',
@@ -72,11 +77,75 @@ class Participant extends Model
     }
 
     /**
+     * The administrator who approved or rejected the application.
+     *
+     * @return BelongsTo<Admin, $this>
+     */
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(Admin::class, 'reviewed_by');
+    }
+
+    /**
+     * @return HasMany<IdentityDocument, $this>
+     */
+    public function documents(): HasMany
+    {
+        return $this->hasMany(IdentityDocument::class);
+    }
+
+    /**
      * @return HasOne<IdentityDocument, $this>
      */
     public function identityDocument(): HasOne
     {
-        return $this->hasOne(IdentityDocument::class);
+        return $this->hasOne(IdentityDocument::class)->where('type', DocumentType::Id->value);
+    }
+
+    /**
+     * @return HasOne<IdentityDocument, $this>
+     */
+    public function otherDocument(): HasOne
+    {
+        return $this->hasOne(IdentityDocument::class)->where('type', DocumentType::Other->value);
+    }
+
+    public function document(DocumentType $type): ?IdentityDocument
+    {
+        return $this->loadMissing('documents')->documents->firstWhere('type', $type);
+    }
+
+    /**
+     * Documents the event requires that this participant has not uploaded yet.
+     *
+     * @return list<DocumentType>
+     */
+    public function missingDocumentTypes(): array
+    {
+        return array_values(array_filter(
+            $this->event->requiredDocumentTypes(),
+            fn (DocumentType $type) => $this->document($type) === null,
+        ));
+    }
+
+    public function hasAllRequiredDocuments(): bool
+    {
+        return $this->missingDocumentTypes() === [];
+    }
+
+    public function isApproved(): bool
+    {
+        return $this->status === MembershipStatus::Approved;
+    }
+
+    public function isPending(): bool
+    {
+        return $this->status === MembershipStatus::Pending;
+    }
+
+    public function isRejected(): bool
+    {
+        return $this->status === MembershipStatus::Rejected;
     }
 
     /**
@@ -148,6 +217,21 @@ class Participant extends Model
             ContributionStatus::Unpaid => $query->whereRaw("{$paid} = 0 and {$paid} < participants.expected_amount"),
             ContributionStatus::Overdue => $query->whereRaw('1 = 0'),
         };
+    }
+
+    /**
+     * Confirmed event members only.
+     */
+    #[Scope]
+    protected function approved(Builder $query): void
+    {
+        $query->where('participants.status', MembershipStatus::Approved->value);
+    }
+
+    #[Scope]
+    protected function withStatus(Builder $query, MembershipStatus $status): void
+    {
+        $query->where('participants.status', $status->value);
     }
 
     #[Scope]

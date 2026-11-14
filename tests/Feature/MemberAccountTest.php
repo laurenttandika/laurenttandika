@@ -1,10 +1,12 @@
 <?php
 
+use App\Enums\MembershipStatus;
 use App\Models\Event;
 use App\Models\IdentityDocument;
 use App\Models\Member;
 use App\Models\Participant;
 use App\Models\Payment;
+use App\Services\IdentityDocuments;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
@@ -43,14 +45,13 @@ test('emails and phone numbers stay unique', function () {
         ->assertSessionHasErrors(['phone_number', 'email']);
 });
 
-test('members can join an open event with their ID', function () {
+test('members can apply to join an open event with their ID', function () {
     $event = selfRegistrationEvent();
 
-    $this->get(route('member.events.join', $event))->assertOk()->assertSee('Maria Mushi');
+    $this->get(route('events.join', $event))->assertOk()->assertSee('Maria Mushi');
 
-    $this->post(route('member.events.join.store', $event), [
+    $this->post(route('events.join.member', $event), [
         'document' => fakeIdImage(),
-        'privacy_consent' => '1',
         'public_display_consent' => '1',
     ])->assertRedirect(route('member.events.show', $event));
 
@@ -58,16 +59,17 @@ test('members can join an open event with their ID', function () {
     expect($participant)
         ->member_id->toBe($this->member->id)
         ->expected_amount->toBe(40000)
+        ->status->toBe(MembershipStatus::Pending)
         ->public_display_consent->toBeTrue()
         ->and($participant->identityDocument)->not->toBeNull();
 
     $this->assertDatabaseHas('activity_logs', ['action' => 'participant.registered', 'member_id' => $this->member->id, 'admin_id' => null]);
 });
 
-test('joining validates consent and the ID document', function () {
+test('joining validates the ID document', function () {
     $event = selfRegistrationEvent();
 
-    $this->post(route('member.events.join.store', $event), [])->assertSessionHasErrors(['document', 'privacy_consent']);
+    $this->post(route('events.join.member', $event), [])->assertSessionHasErrors(['document']);
 
     expect(Participant::count())->toBe(0);
 });
@@ -75,8 +77,8 @@ test('joining validates consent and the ID document', function () {
 test('pledge events ask for the ahadi', function () {
     $event = Event::factory()->pledge()->withSelfRegistration(requiresId: false)->create();
 
-    $this->post(route('member.events.join.store', $event), ['privacy_consent' => '1'])->assertSessionHasErrors('expected_amount');
-    $this->post(route('member.events.join.store', $event), ['privacy_consent' => '1', 'expected_amount' => '75,000'])->assertRedirect();
+    $this->post(route('events.join.member', $event), [])->assertSessionHasErrors('expected_amount');
+    $this->post(route('events.join.member', $event), ['expected_amount' => '75,000'])->assertRedirect();
 
     expect(Participant::sole()->expected_amount)->toBe(75000);
 });
@@ -85,8 +87,8 @@ test('joining twice just opens the existing participation', function () {
     $event = selfRegistrationEvent(requiresId: false);
     Participant::factory()->forEvent($event)->for($this->member)->create();
 
-    $this->get(route('member.events.join', $event))->assertRedirect(route('member.events.show', $event));
-    $this->post(route('member.events.join.store', $event), ['privacy_consent' => '1'])->assertRedirect(route('member.events.show', $event));
+    $this->get(route('events.join', $event))->assertRedirect(route('member.events.show', $event));
+    $this->post(route('events.join.member', $event))->assertRedirect(route('member.events.show', $event));
 
     expect(Participant::count())->toBe(1);
 });
@@ -96,10 +98,10 @@ test('members cannot join closed, hidden or admin-only events', function () {
     $hidden = selfRegistrationEvent(['is_published' => false]);
     $adminOnly = Event::factory()->create();
 
-    $this->get(route('member.events.join', $closed))->assertOk()->assertSee('Usajili Umefungwa');
-    $this->post(route('member.events.join.store', $closed), ['privacy_consent' => '1', 'document' => fakeIdImage()])->assertNotFound();
-    $this->get(route('member.events.join', $hidden))->assertNotFound();
-    $this->get(route('member.events.join', $adminOnly))->assertNotFound();
+    $this->get(route('events.join', $closed))->assertOk()->assertSee('Usajili Umefungwa');
+    $this->post(route('events.join.member', $closed), ['document' => fakeIdImage()])->assertNotFound();
+    $this->get(route('events.join', $hidden))->assertNotFound();
+    $this->get(route('events.join', $adminOnly))->assertNotFound();
 
     expect(Participant::count())->toBe(0);
 });
@@ -138,9 +140,11 @@ test('members can change their public consent and replace their ID', function ()
 
 test('ID replacement is blocked when the event disables editing', function () {
     $event = selfRegistrationEvent(['editing_enabled' => false]);
-    Participant::factory()->forEvent($event)->for($this->member)->create();
+    $participant = Participant::factory()->forEvent($event)->for($this->member)->create();
+    app(IdentityDocuments::class)->store($participant, fakeIdImage());
 
-    $this->put(route('member.events.update', $event), ['public_display_consent' => '1', 'document' => fakeIdPdf()]);
+    $this->put(route('member.events.update', $event), ['public_display_consent' => '1', 'document' => fakeIdPdf()])
+        ->assertSessionHasErrors('document');
 
-    expect(IdentityDocument::count())->toBe(0);
+    expect(IdentityDocument::sole()->mime_type)->toBe('image/jpeg');
 });

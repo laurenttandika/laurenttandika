@@ -11,15 +11,15 @@ test('registration closes automatically after its deadline', function () {
     $event = selfRegistrationEvent(['registration_deadline' => today()->toDateString()], requiresId: false);
     actingAsMember();
 
-    $this->get(route('member.events.join', $event))->assertOk()->assertSee('Jisajili');
+    $this->get(route('events.join', $event))->assertOk()->assertSee('Tuma Maombi');
     $this->get(route('member.dashboard'))->assertSee($event->name);
 
     $this->travel(1)->days();
 
-    $this->get(route('member.events.join', $event))->assertOk()->assertSee('Usajili Umefungwa');
-    $this->post(route('member.events.join.store', $event), ['privacy_consent' => '1'])->assertNotFound();
+    $this->get(route('events.join', $event))->assertOk()->assertSee('Usajili Umefungwa');
+    $this->post(route('events.join.member', $event))->assertNotFound();
     $this->get(route('member.dashboard'))->assertDontSee($event->name);
-    $this->get(route('events.show', $event))->assertSee('Usajili umefungwa')->assertDontSee(route('member.events.join', $event));
+    $this->get(route('events.show', $event))->assertSee('Usajili umefungwa')->assertDontSee(route('events.join', $event));
 
     expect(Participant::count())->toBe(0);
 });

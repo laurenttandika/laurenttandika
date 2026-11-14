@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\MembershipStatus;
 use App\Models\Event;
 use App\Models\IdentityDocument;
 use App\Models\Member;
@@ -41,7 +42,8 @@ test('an administrator can add a new member and record their payment', function 
 
     $participant = Participant::sole();
 
-    expect($participant->member)->full_name->toBe('Bibi Rehema')->phone_number->toBe('+255713000999')->must_change_password->toBeTrue()
+    expect($participant->member)->full_name->toBe('Bibi Rehema')->phone_number->toBe('+255713000999')->uses_default_password->toBeTrue()
+        ->and($participant->status)->toBe(MembershipStatus::Approved)
         ->and($participant->expected_amount)->toBeNull()
         ->and($participant->registered_by)->toBe($admin->id)
         ->and($participant->contributionSummary()->paidAmount)->toBe(20000);
@@ -58,13 +60,13 @@ test('new members need a phone number so they can log in', function () {
     expect(Participant::count())->toBe(0);
 });
 
-test('a member added by an administrator can log in with their first name in capitals', function () {
+test('a member added by an administrator can log in with the default password', function () {
     actingAsAdmin();
     $this->post(route('admin.events.participants.store', $this->event), quickEntryData());
     $this->post(route('admin.logout'));
 
-    $this->post(route('member.login.store'), ['phone_number' => '0713000999', 'password' => 'BIBI'])
-        ->assertRedirect(route('member.password.edit'));
+    $this->post(route('member.login.store'), ['phone_number' => '0713000999', 'password' => '12345678'])
+        ->assertRedirect(route('member.dashboard'));
 });
 
 test('an existing member can be picked for another event', function () {

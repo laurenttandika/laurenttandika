@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\ContributionMode;
+use App\Enums\DocumentRequirement;
+use App\Enums\DocumentType;
 use App\Services\Settings;
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -18,13 +20,21 @@ use Illuminate\Support\Str;
 
 #[Fillable([
     'name', 'description', 'event_date', 'contribution_mode', 'default_amount', 'target_amount',
-    'is_published', 'self_registration', 'requires_id', 'registration_open', 'editing_enabled',
+    'is_published', 'self_registration', 'document_requirement', 'other_document_label', 'other_document_types',
+    'registration_open', 'editing_enabled',
     'public_list', 'show_expenses', 'privacy_notice', 'retention_deadline',
     'registration_deadline', 'contribution_deadline',
 ])]
 #[RouteKey('slug')]
 class Event extends Model
 {
+    /**
+     * File types administrators can allow for "other" documents.
+     *
+     * @var list<string>
+     */
+    public const DOCUMENT_FILE_TYPES = ['jpg', 'png', 'pdf'];
+
     /** @use HasFactory<EventFactory> */
     use HasFactory, HasUuids;
 
@@ -58,7 +68,7 @@ class Event extends Model
             'target_amount' => 'integer',
             'is_published' => 'boolean',
             'self_registration' => 'boolean',
-            'requires_id' => 'boolean',
+            'document_requirement' => DocumentRequirement::class,
             'registration_open' => 'boolean',
             'editing_enabled' => 'boolean',
             'public_list' => 'boolean',
@@ -88,6 +98,87 @@ class Event extends Model
     public function activityLogs(): MorphMany
     {
         return $this->morphMany(ActivityLog::class, 'subject');
+    }
+
+    /**
+     * Participants whose membership has been approved (confirmed members).
+     *
+     * @return HasMany<Participant, $this>
+     */
+    public function approvedParticipants(): HasMany
+    {
+        return $this->participants()->approved();
+    }
+
+    public function documentRequirement(): DocumentRequirement
+    {
+        return $this->document_requirement ?? DocumentRequirement::None;
+    }
+
+    public function requiresIdImage(): bool
+    {
+        return $this->documentRequirement()->requiresIdImage();
+    }
+
+    public function requiresOtherDocument(): bool
+    {
+        return $this->documentRequirement()->requiresOtherDocument();
+    }
+
+    /**
+     * @return list<DocumentType>
+     */
+    public function requiredDocumentTypes(): array
+    {
+        return $this->documentRequirement()->documentTypes();
+    }
+
+    public function requiresDocuments(): bool
+    {
+        return $this->requiredDocumentTypes() !== [];
+    }
+
+    /**
+     * What participants see as the name of a document type for this event.
+     */
+    public function documentLabel(DocumentType $type): string
+    {
+        return $type === DocumentType::Other && filled($this->other_document_label)
+            ? $this->other_document_label
+            : $type->label();
+    }
+
+    /**
+     * File extensions accepted for a document type. ID images always accept
+     * JPG, PNG and PDF; other documents use the event's configured types.
+     *
+     * @return list<string>
+     */
+    public function allowedDocumentExtensions(DocumentType $type): array
+    {
+        $configured = $type === DocumentType::Other
+            ? array_values(array_intersect(self::DOCUMENT_FILE_TYPES, explode(',', (string) $this->other_document_types)))
+            : [];
+
+        $types = $configured !== [] ? $configured : self::DOCUMENT_FILE_TYPES;
+
+        return in_array('jpg', $types, true) ? [...$types, 'jpeg'] : $types;
+    }
+
+    /**
+     * Whether members must fill in anything to join (documents or an ahadi).
+     */
+    public function needsJoinDetails(): bool
+    {
+        return $this->requiresDocuments() || $this->contribution_mode === ContributionMode::Pledge;
+    }
+
+    /**
+     * The public, shareable registration link (e.g. /jisajili/safari-morogoro).
+     */
+    public function registrationUrl(): string
+    {
+        return route('events.join', $this);
     }
 
     #[Scope]

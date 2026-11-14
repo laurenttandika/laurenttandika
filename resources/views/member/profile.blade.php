@@ -12,9 +12,14 @@
         </div>
         <div>
             <label for="phone_number" class="form-label">Namba ya Simu</label>
-            <input id="phone_number" name="phone_number" type="tel" inputmode="tel" value="{{ old('phone_number', $member->displayPhoneNumber()) }}" required maxlength="20"
-                   @class(['form-input', 'form-input-error' => $errors->has('phone_number')])>
-            <p class="form-hint">Unaitumia kuingia. Haionyeshwi hadharani.</p>
+            @if ($member->canManageSensitiveDetails())
+                <input id="phone_number" name="phone_number" type="tel" inputmode="tel" value="{{ old('phone_number', $member->displayPhoneNumber()) }}" required maxlength="20"
+                       @class(['form-input', 'form-input-error' => $errors->has('phone_number')])>
+                <p class="form-hint">Unaitumia kuingia. Haionyeshwi hadharani.</p>
+            @else
+                <input id="phone_number" type="tel" value="{{ $member->displayPhoneNumber() }}" disabled class="form-input bg-stone-50 text-stone-500">
+                <p class="form-hint">Kwa usalama, kubadilisha namba ya simu kunafanywa kwa msaada wa msimamizi.</p>
+            @endif
             <x-field-error name="phone_number" />
         </div>
         <div>

@@ -2,6 +2,13 @@
 <x-layouts.admin title="Washiriki">
     <x-event-tabs :event="$event" />
 
+    <div class="mb-4 flex flex-wrap items-center gap-2">
+        <a href="{{ route('admin.events.participants.import', $event) }}" class="btn-secondary btn-sm"><x-icon name="file-spreadsheet" class="size-4" /> Pakia Excel/CSV</a>
+        @if ($pendingCount > 0)
+            <a href="{{ route('admin.applications.index', ['tukio' => $event->slug]) }}" class="btn-gold btn-sm"><x-icon name="inbox" class="size-4" /> Maombi yanayosubiri: {{ $pendingCount }}</a>
+        @endif
+    </div>
+
     <form method="GET" class="mb-4 flex flex-col gap-2 sm:flex-row" role="search">
         <div class="relative flex-1">
             <label for="q" class="sr-only">Tafuta</label>
@@ -31,7 +38,7 @@
                     <tr>
                         <th scope="col" class="table-th">Jina</th>
                         <th scope="col" class="table-th hidden md:table-cell">Simu</th>
-                        @if ($event->requires_id)<th scope="col" class="table-th hidden lg:table-cell">Kitambulisho</th>@endif
+                        @if ($event->requiresDocuments())<th scope="col" class="table-th hidden lg:table-cell">Nyaraka</th>@endif
                         @if ($mode->hasObligation())<th scope="col" class="table-th hidden text-right sm:table-cell">{{ $mode->expectedLabel() }}</th>@endif
                         <th scope="col" class="table-th text-right">Kilicholipwa</th>
                         @if ($mode->hasObligation())
@@ -50,9 +57,13 @@
                                 <span class="block font-mono text-xs text-stone-400">{{ $participant->registration_reference }}</span>
                             </td>
                             <td class="table-td hidden md:table-cell">{{ $participant->member->displayPhoneNumber() ?: '—' }}</td>
-                            @if ($event->requires_id)
+                            @if ($event->requiresDocuments())
                                 <td class="table-td hidden lg:table-cell">
-                                    @if ($participant->identityDocument)<x-icon name="check" class="size-4 text-emerald-700" />@else<span class="text-stone-400">—</span>@endif
+                                    @if ($participant->hasAllRequiredDocuments())
+                                        <x-icon name="check" class="size-4 text-emerald-700" />
+                                    @else
+                                        <span class="text-xs font-semibold text-gold-700">Hazijakamilika</span>
+                                    @endif
                                 </td>
                             @endif
                             @if ($mode->hasObligation())<td class="table-td hidden text-right tabular-nums sm:table-cell">{{ Money::tzs($summary->expectedAmount) }}</td>@endif

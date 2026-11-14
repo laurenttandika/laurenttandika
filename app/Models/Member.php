@@ -35,12 +35,20 @@ class Member extends Authenticatable
         return ['uuid'];
     }
 
+    /**
+     * The shared starting password for imported accounts and for people who
+     * leave the password blank when registering.
+     */
+    public const DEFAULT_PASSWORD = '12345678';
+
+    public const MIN_PASSWORD_LENGTH = 4;
+
     protected static function booted(): void
     {
         static::creating(function (Member $member) {
             if ($member->password === null) {
-                $member->password = self::defaultPassword($member->full_name);
-                $member->must_change_password = true;
+                $member->password = self::DEFAULT_PASSWORD;
+                $member->uses_default_password = true;
             }
         });
     }
@@ -52,43 +60,75 @@ class Member extends Authenticatable
     {
         return [
             'password' => 'hashed',
-            'must_change_password' => 'boolean',
+            'uses_default_password' => 'boolean',
+            'verified_at' => 'datetime',
             'last_login_at' => 'datetime',
         ];
     }
 
     /**
-     * The starting password: the first name in capitals, e.g. "MARIA".
+     * Set the password, falling back to the default when none is given.
+     * Choosing a personal password at account creation verifies the account,
+     * because the person creating it is the one who chose the password.
      */
-    public static function defaultPassword(string $fullName): string
+    public function assignPassword(?string $password, bool $verifyIfPersonal = false): void
     {
-        return mb_strtoupper(strtok(trim($fullName), ' ') ?: trim($fullName));
-    }
-
-    /**
-     * Put the password back to the default and require a change at next login.
-     */
-    public function resetToDefaultPassword(): string
-    {
-        $password = self::defaultPassword($this->full_name);
+        $password = filled($password) ? $password : self::DEFAULT_PASSWORD;
+        $isDefault = $this->isDefaultPassword($password);
 
         $this->forceFill([
             'password' => $password,
-            'must_change_password' => true,
+            'uses_default_password' => $isDefault,
+        ]);
+
+        if ($isDefault) {
+            $this->verified_at = null;
+        } elseif ($verifyIfPersonal) {
+            $this->verified_at ??= now();
+        }
+    }
+
+    /**
+     * Put the password back to the default (12345678); existing sessions end.
+     * The account then needs administrator verification again for sensitive actions.
+     */
+    public function resetToDefaultPassword(): string
+    {
+        $this->forceFill([
+            'password' => self::DEFAULT_PASSWORD,
+            'uses_default_password' => true,
+            'verified_at' => null,
             'remember_token' => null,
         ])->save();
 
-        return $password;
+        return self::DEFAULT_PASSWORD;
     }
 
-    public function hasActivatedAccount(): bool
-    {
-        return ! $this->must_change_password;
-    }
-
+    /**
+     * Shared or guessable passwords: 12345678, or the first name in capitals
+     * (the default used for accounts created before this rule).
+     */
     public function isDefaultPassword(string $password): bool
     {
-        return mb_strtoupper(trim($password)) === self::defaultPassword($this->full_name);
+        if ($password === self::DEFAULT_PASSWORD) {
+            return true;
+        }
+
+        $firstName = strtok(trim((string) $this->full_name), ' ') ?: trim((string) $this->full_name);
+
+        return $firstName !== '' && mb_strtoupper(trim($password)) === mb_strtoupper($firstName);
+    }
+
+    /**
+     * Because the default password is shared and phone numbers are widely
+     * known, logging in is not enough for sensitive actions (replacing
+     * uploaded documents, changing the phone number). Those need an account
+     * with a personal password whose holder is verified: they chose it when
+     * creating the account, or an administrator confirmed them.
+     */
+    public function canManageSensitiveDetails(): bool
+    {
+        return $this->verified_at !== null && ! $this->uses_default_password;
     }
 
     public function canLogIn(): bool

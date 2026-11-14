@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\ContributionStatus;
+use App\Enums\MembershipStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreParticipantRequest;
 use App\Models\Event;
@@ -28,9 +29,9 @@ class EventParticipantController extends Controller
         $search = mb_substr(trim($request->string('q')->toString()), 0, 100);
         $status = ContributionStatus::tryFrom($request->string('status')->toString());
 
-        $participants = $event->participants()
+        $participants = $event->approvedParticipants()
             ->withPaidAmount()
-            ->with(['member', 'identityDocument:id,participant_id'])
+            ->with(['member', 'documents:id,participant_id,type'])
             ->search($search, includePrivateFields: true)
             ->when($status, fn ($query, ContributionStatus $status) => $query->whereContributionStatus($status, $event->isPastContributionDeadline()))
             ->latest('registered_at')
@@ -42,6 +43,7 @@ class EventParticipantController extends Controller
             'participants' => $participants,
             'search' => $search,
             'status' => $status,
+            'pendingCount' => $event->participants()->withStatus(MembershipStatus::Pending)->count(),
         ]);
     }
 
@@ -92,7 +94,7 @@ class EventParticipantController extends Controller
                 'phone_number' => $request->normalizedPhoneNumber(),
                 'expected_amount' => $request->validated('expected_amount'),
                 'public_display_consent' => $request->boolean('public_display_consent'),
-            ], $request->validated('document'), $admin);
+            ], $request->uploadedDocuments(), $admin);
 
             if ($request->filled('payment_amount')) {
                 $payments->record($participant, $admin, [

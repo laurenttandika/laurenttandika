@@ -2,10 +2,14 @@
 
 namespace App\Http\Requests\Concerns;
 
+use App\Enums\DocumentType;
+use App\Models\Event;
+use App\Models\Member;
 use App\Rules\IdentityDocumentFile;
 use App\Rules\TanzanianPhoneNumber;
 use App\Rules\UniqueMemberPhone;
 use App\Support\PhoneNumber;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 
 /**
@@ -49,18 +53,71 @@ trait ParticipantDetailsRules
     }
 
     /**
+     * @param  list<string>|null  $extensions
      * @return array<string, mixed>
      */
-    protected function documentRules(bool $required): array
+    protected function documentRules(bool $required, ?array $extensions = null): array
     {
+        $extensions ??= ['jpg', 'jpeg', 'png', 'pdf'];
+
         return [
             $required ? 'required' : 'nullable',
             'file',
             'max:'.config('uwaka.documents.max_kilobytes'),
-            'mimes:jpg,jpeg,png,pdf',
-            'extensions:jpg,jpeg,png,pdf',
-            new IdentityDocumentFile,
+            'mimes:'.implode(',', $extensions),
+            'extensions:'.implode(',', $extensions),
+            new IdentityDocumentFile($extensions),
         ];
+    }
+
+    /**
+     * Upload rules for every document type the event requires, keyed by field name.
+     * Types the event does not require are excluded.
+     *
+     * @param  callable(DocumentType): bool  $isRequired
+     * @return array<string, mixed>
+     */
+    protected function eventDocumentRules(Event $event, callable $isRequired): array
+    {
+        $rules = [];
+
+        foreach (DocumentType::cases() as $type) {
+            $rules[$type->inputName()] = in_array($type, $event->requiredDocumentTypes(), true)
+                ? $this->documentRules($isRequired($type), $event->allowedDocumentExtensions($type))
+                : ['exclude'];
+        }
+
+        return $rules;
+    }
+
+    /**
+     * Validated uploads keyed by document type value.
+     *
+     * @return array<string, UploadedFile>
+     */
+    public function uploadedDocuments(): array
+    {
+        $documents = [];
+
+        foreach (DocumentType::cases() as $type) {
+            $file = $this->validated($type->inputName());
+
+            if ($file !== null) {
+                $documents[$type->value] = $file;
+            }
+        }
+
+        return $documents;
+    }
+
+    /**
+     * Participant passwords: short and simple on purpose (at least 4 characters).
+     *
+     * @return array<string, mixed>
+     */
+    protected function memberPasswordRules(bool $required): array
+    {
+        return [$required ? 'required' : 'nullable', 'string', 'min:'.Member::MIN_PASSWORD_LENGTH, 'max:255'];
     }
 
     public function normalizedPhoneNumber(): ?string

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\ContributionMode;
+use App\Enums\DocumentRequirement;
+use App\Enums\MembershipStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\EventRequest;
 use App\Models\Event;
@@ -23,6 +25,7 @@ class EventController extends Controller
         return view('admin.events.form', [
             'event' => new Event([
                 'contribution_mode' => ContributionMode::Voluntary,
+                'document_requirement' => DocumentRequirement::None,
                 'is_published' => true,
                 'registration_open' => true,
                 'editing_enabled' => true,
@@ -34,7 +37,9 @@ class EventController extends Controller
 
     public function store(EventRequest $request, ActivityLogger $activity): RedirectResponse
     {
-        $event = Event::query()->create($request->eventAttributes());
+        $event = new Event($request->eventAttributes());
+        $event->slug = $request->slug();
+        $event->save();
 
         $activity->log('event.created', $event, newValues: ['name' => $event->name, 'contribution_mode' => $event->contribution_mode->value]);
 
@@ -48,6 +53,7 @@ class EventController extends Controller
         return view('admin.events.show', [
             'event' => $event,
             'totals' => $statistics->totals($event),
+            'pendingCount' => $event->participants()->withStatus(MembershipStatus::Pending)->count(),
             'recentPayments' => Payment::query()
                 ->whereHas('participant', fn ($query) => $query->where('event_id', $event->id))
                 ->with(['participant.member:id,full_name', 'participant:id,uuid,member_id'])
@@ -68,6 +74,11 @@ class EventController extends Controller
     {
         DB::transaction(function () use ($request, $event, $activity) {
             $event->fill($request->eventAttributes());
+
+            if ($request->slug() !== null) {
+                $event->slug = $request->slug();
+            }
+
             $old = array_intersect_key($event->getOriginal(), $event->getDirty());
             $event->save();
             $changes = $event->getChanges();

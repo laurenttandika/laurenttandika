@@ -17,24 +17,16 @@
                 <x-field-error name="phone_number" />
             </div>
             <div>
-                <label for="password" class="form-label">Nenosiri</label>
-                <input id="password" name="password" type="password" required minlength="8" autocomplete="new-password"
+                <label for="password" class="form-label">Nenosiri <span class="font-normal text-stone-500">(hiari)</span></label>
+                <input id="password" name="password" type="password" minlength="{{ \App\Models\Member::MIN_PASSWORD_LENGTH }}" autocomplete="new-password"
                        @class(['form-input', 'form-input-error' => $errors->has('password')])>
+                <p class="form-hint">Ukiacha wazi, nenosiri litakuwa <strong>{{ \App\Models\Member::DEFAULT_PASSWORD }}</strong>. Angalau herufi {{ \App\Models\Member::MIN_PASSWORD_LENGTH }}.</p>
                 <x-field-error name="password" />
-            </div>
-            <div>
-                <label for="password_confirmation" class="form-label">Rudia Nenosiri</label>
-                <input id="password_confirmation" name="password_confirmation" type="password" required autocomplete="new-password" class="form-input">
             </div>
             <details class="rounded-xl bg-ivory px-4 py-3 text-sm text-stone-700">
                 <summary class="cursor-pointer font-semibold text-burgundy-800">Faragha</summary>
                 <p class="mt-2 leading-relaxed whitespace-pre-line">{{ app(\App\Services\Settings::class)->privacyNotice() }}</p>
             </details>
-            <label class="flex items-start gap-3 text-sm">
-                <input type="checkbox" name="privacy_consent" value="1" class="form-checkbox" @checked(old('privacy_consent'))>
-                <span>Nakubali taarifa zangu zitumike kwa shughuli za UWAKA.</span>
-            </label>
-            <x-field-error name="privacy_consent" />
             <button type="submit" class="btn-primary w-full" :disabled="submitting">Fungua Akaunti</button>
         </form>
 

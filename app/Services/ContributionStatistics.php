@@ -11,14 +11,14 @@ use Illuminate\Database\Eloquent\Builder;
 class ContributionStatistics
 {
     /**
-     * Aggregate contribution figures for an event, optionally restricted
-     * to a subset of its participants.
+     * Aggregate contribution figures for an event's approved participants,
+     * optionally restricted to a subset of them.
      *
      * @param  Builder<Participant>|null  $participants
      */
     public function totals(Event $event, ?Builder $participants = null): ContributionTotals
     {
-        $participants ??= $event->participants()->getQuery();
+        $participants ??= $event->approvedParticipants()->getQuery();
 
         $rows = $participants->clone()
             ->select(['participants.id', 'participants.expected_amount'])

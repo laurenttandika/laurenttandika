@@ -2,57 +2,25 @@
 
 namespace App\Http\Controllers\Member;
 
+use App\Enums\DocumentType;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Member\JoinEventRequest;
 use App\Http\Requests\Member\UpdateParticipationRequest;
 use App\Models\Event;
 use App\Models\Member;
 use App\Models\Participant;
 use App\Services\ActivityLogger;
 use App\Services\IdentityDocuments;
-use App\Services\RegistrationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
- * A logged-in member joining an event and managing their participation.
+ * A member's own place in an event: application status, contributions
+ * and the documents the event requires.
  */
 class EventController extends Controller
 {
-    public function create(Request $request, Event $event): View|RedirectResponse
-    {
-        abort_unless($event->is_published && $event->self_registration, 404);
-
-        if ($this->participation($request, $event)) {
-            return redirect()->route('member.events.show', $event);
-        }
-
-        if (! $event->isRegistrationOpen()) {
-            return view('member.closed', ['event' => $event]);
-        }
-
-        return view('member.join', ['event' => $event]);
-    }
-
-    public function store(JoinEventRequest $request, Event $event, RegistrationService $registrations): RedirectResponse
-    {
-        abort_unless($event->is_published && $event->acceptsSelfRegistration(), 404);
-
-        if ($this->participation($request, $event)) {
-            return redirect()->route('member.events.show', $event);
-        }
-
-        $registrations->register($event, [
-            'member' => $request->user('member'),
-            'expected_amount' => $request->validated('expected_amount'),
-            'public_display_consent' => $request->boolean('public_display_consent'),
-        ], $request->validated('document'));
-
-        return redirect()->route('member.events.show', $event)->with('success', 'Umejiunga na '.$event->name.'.');
-    }
-
     public function show(Request $request, Event $event): View
     {
         $participant = $this->participation($request, $event);
@@ -60,17 +28,27 @@ class EventController extends Controller
         abort_if($participant === null, 404);
 
         $participant->load([
-            'identityDocument',
+            'documents',
             'payments' => fn ($query) => $query->valid()->latest('payment_date')->latest('id'),
         ]);
+
+        /** @var Member $member */
+        $member = $request->user('member');
 
         return view('member.event', [
             'event' => $event,
             'participant' => $participant,
             'summary' => $participant->contributionSummary(),
+            'missingDocuments' => $participant->missingDocumentTypes(),
+            'canReplaceDocuments' => $event->editing_enabled && $member->canManageSensitiveDetails(),
         ]);
     }
 
+    /**
+     * Update public display consent and upload documents. Missing documents
+     * can always be uploaded; replacing an uploaded document needs a verified
+     * account, because shared default passwords are not proof of identity.
+     */
     public function update(UpdateParticipationRequest $request, Event $event, IdentityDocuments $documents, ActivityLogger $activity): RedirectResponse
     {
         $participant = $this->participation($request, $event);
@@ -79,8 +57,19 @@ class EventController extends Controller
 
         /** @var Member $member */
         $member = $request->user('member');
+        $uploads = $request->uploadedDocuments();
 
-        DB::transaction(function () use ($request, $participant, $documents, $activity, $member) {
+        foreach (array_keys($uploads) as $type) {
+            $type = DocumentType::from($type);
+
+            if ($participant->document($type) !== null && ! ($event->editing_enabled && $member->canManageSensitiveDetails())) {
+                return back()->withErrors([
+                    $type->inputName() => 'Kwa usalama, kubadilisha '.mb_strtolower($event->documentLabel($type)).' kilichopakiwa kunahitaji uthibitisho wa msimamizi. Tafadhali wasiliana na msimamizi.',
+                ]);
+            }
+        }
+
+        DB::transaction(function () use ($request, $participant, $documents, $activity, $member, $uploads) {
             $participant->public_display_consent = $request->boolean('public_display_consent');
             $changes = [];
 
@@ -90,9 +79,10 @@ class EventController extends Controller
                 $participant->save();
             }
 
-            if ($request->validated('document') !== null) {
-                $documents->store($participant, $request->validated('document'));
-                $changes['document_replaced'] = true;
+            foreach ($uploads as $type => $file) {
+                $replaced = $participant->document(DocumentType::from($type)) !== null;
+                $documents->store($participant, $file, DocumentType::from($type));
+                $changes[$replaced ? 'document_replaced' : 'document_uploaded'][] = $type;
             }
 
             if ($changes !== []) {

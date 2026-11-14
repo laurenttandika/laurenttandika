@@ -2,13 +2,18 @@
 
 namespace App\Http\Requests\Member;
 
+use App\Http\Requests\Concerns\ParticipantDetailsRules;
 use App\Models\Member;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\Validator;
 
+/**
+ * Voluntary password change from the account settings.
+ */
 class UpdatePasswordRequest extends FormRequest
 {
+    use ParticipantDetailsRules;
+
     /**
      * @return array<string, mixed>
      */
@@ -16,12 +21,12 @@ class UpdatePasswordRequest extends FormRequest
     {
         return [
             'current_password' => ['required', 'string', 'current_password:member'],
-            'password' => ['required', 'confirmed', 'different:current_password', Password::min(8)],
+            'password' => [...$this->memberPasswordRules(required: true), 'confirmed', 'different:current_password'],
         ];
     }
 
     /**
-     * The new password may not be the default (first name in capitals).
+     * The new password may not be the shared default or the first name.
      *
      * @return array<int, callable>
      */
@@ -33,7 +38,7 @@ class UpdatePasswordRequest extends FormRequest
                 $member = $this->user('member');
 
                 if (is_string($this->input('password')) && $member->isDefaultPassword($this->input('password'))) {
-                    $validator->errors()->add('password', 'Usitumie jina lako kama nenosiri.');
+                    $validator->errors()->add('password', 'Chagua nenosiri lako binafsi, si '.Member::DEFAULT_PASSWORD.' wala jina lako.');
                 }
             },
         ];
@@ -47,6 +52,8 @@ class UpdatePasswordRequest extends FormRequest
         return [
             'current_password.current_password' => 'Nenosiri la sasa si sahihi.',
             'password.different' => 'Nenosiri jipya lazima liwe tofauti na la sasa.',
+            'password.min' => 'Nenosiri liwe na angalau herufi :min.',
+            'password.confirmed' => 'Manenosiri hayafanani.',
         ];
     }
 }

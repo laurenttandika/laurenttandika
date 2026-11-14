@@ -28,7 +28,10 @@ class UpdateProfileRequest extends FormRequest
 
         return [
             'full_name' => $this->nameRules(),
-            'phone_number' => $this->phoneRules(required: true, ignoreMemberId: $member->id),
+            // The phone number identifies the account, so only verified account holders may change it.
+            'phone_number' => $member->canManageSensitiveDetails()
+                ? $this->phoneRules(required: true, ignoreMemberId: $member->id)
+                : ['exclude'],
             'email' => ['nullable', 'string', 'email', 'max:255', Rule::unique('members', 'email')->ignore($member->id)],
         ];
     }

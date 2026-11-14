@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Enums\ContributionMode;
+use App\Enums\DocumentType;
+use App\Enums\MembershipStatus;
 use App\Models\Admin;
 use App\Models\Event;
 use App\Models\Member;
@@ -22,13 +24,16 @@ class RegistrationService
 
     /**
      * Add a member to an event. An existing member is reused when given
-     * explicitly or when the phone number matches.
+     * explicitly or when the phone number matches; existing passwords are
+     * never changed. Members applying themselves start as pending; people
+     * added by an administrator are approved straight away.
      *
      * @param  array{full_name?: ?string, phone_number?: ?string, member?: ?Member, expected_amount?: ?int, public_display_consent: bool}  $data
+     * @param  array<string, UploadedFile>  $documents  Uploads keyed by document type value.
      */
-    public function register(Event $event, array $data, ?UploadedFile $document = null, ?Admin $admin = null): Participant
+    public function register(Event $event, array $data, array $documents = [], ?Admin $admin = null): Participant
     {
-        return DB::transaction(function () use ($event, $data, $document, $admin) {
+        return DB::transaction(function () use ($event, $data, $documents, $admin) {
             $member = $this->resolveMember($data);
 
             if ($event->participants()->where('member_id', $member->id)->exists()) {
@@ -47,16 +52,20 @@ class RegistrationService
             $participant->event()->associate($event);
             $participant->member()->associate($member);
             $participant->registered_by = $admin?->id;
+            $participant->forceFill($admin
+                ? ['status' => MembershipStatus::Approved, 'reviewed_at' => now(), 'reviewed_by' => $admin->id]
+                : ['status' => MembershipStatus::Pending]);
             $participant->save();
 
-            if ($document !== null) {
-                $this->documents->store($participant, $document);
+            foreach ($documents as $type => $file) {
+                $this->documents->store($participant, $file, DocumentType::from($type));
             }
 
             $this->activity->log($admin ? 'participant.added' : 'participant.registered', $participant, newValues: [
                 'event' => $event->name,
                 'registration_reference' => $participant->registration_reference,
                 'expected_amount' => $participant->expected_amount,
+                'status' => $participant->status->value,
             ], admin: $admin, member: $admin ? null : $member);
 
             return $participant;
@@ -64,10 +73,73 @@ class RegistrationService
     }
 
     /**
+     * A new person applies to join an event from its registration link: their
+     * account is created (password defaults to 12345678 when left blank) and
+     * their application waits for administrator approval.
+     *
+     * @param  array{full_name: string, phone_number: string, password: ?string, expected_amount?: ?int, public_display_consent: bool}  $data
+     * @param  array<string, UploadedFile>  $documents
+     */
+    public function registerNewApplicant(Event $event, array $data, array $documents = []): Participant
+    {
+        return DB::transaction(function () use ($event, $data, $documents) {
+            $member = new Member([
+                'full_name' => $data['full_name'],
+                'phone_number' => $data['phone_number'],
+            ]);
+            $member->assignPassword($data['password'] ?? null, verifyIfPersonal: true);
+            $member->last_login_at = now();
+            $member->save();
+
+            $this->activity->log('member.signed_up', $member, member: $member);
+
+            return $this->register($event, [
+                'member' => $member,
+                'expected_amount' => $data['expected_amount'] ?? null,
+                'public_display_consent' => $data['public_display_consent'],
+            ], $documents);
+        });
+    }
+
+    /**
+     * Approve a pending (or previously rejected) application.
+     */
+    public function approve(Participant $participant, Admin $admin): void
+    {
+        $old = ['status' => $participant->status->value];
+
+        $participant->forceFill([
+            'status' => MembershipStatus::Approved,
+            'reviewed_at' => now(),
+            'reviewed_by' => $admin->id,
+            'rejection_reason' => null,
+        ])->save();
+
+        $this->activity->log('participant.approved', $participant, $old, ['status' => MembershipStatus::Approved->value], admin: $admin);
+    }
+
+    public function reject(Participant $participant, Admin $admin, string $reason): void
+    {
+        $old = ['status' => $participant->status->value];
+
+        $participant->forceFill([
+            'status' => MembershipStatus::Rejected,
+            'reviewed_at' => now(),
+            'reviewed_by' => $admin->id,
+            'rejection_reason' => $reason,
+        ])->save();
+
+        $this->activity->log('participant.rejected', $participant, $old, [
+            'status' => MembershipStatus::Rejected->value,
+            'rejection_reason' => $reason,
+        ], admin: $admin);
+    }
+
+    /**
      * Fixed events always use the event amount unless an administrator
      * overrides it; pledges use the participant's ahadi; voluntary has none.
      */
-    private function expectedAmount(Event $event, ?int $given): ?int
+    public function expectedAmount(Event $event, ?int $given): ?int
     {
         return match ($event->contribution_mode) {
             ContributionMode::Fixed => $given ?? (int) $event->default_amount,

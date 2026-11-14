@@ -68,8 +68,8 @@ class MemberController extends Controller
     }
 
     /**
-     * Put the member's password back to their first name in capitals.
-     * They must choose a new one at next login; existing sessions end.
+     * Put the member's password back to the default (12345678); existing
+     * sessions end. Sensitive actions need verification again afterwards.
      */
     public function resetPassword(Member $member, ActivityLogger $activity): RedirectResponse
     {
@@ -82,6 +82,28 @@ class MemberController extends Controller
         $activity->log('member.password_reset', $member);
 
         return redirect()->route('admin.members.show', $member)
-            ->with('success', "Nenosiri limerudishwa kuwa: {$password}. Atalazimika kulibadilisha akiingia.");
+            ->with('success', "Nenosiri limerudishwa kuwa: {$password}.");
+    }
+
+    /**
+     * Administrator-assisted verification: confirm (for example in person or
+     * by calling the member's phone) that the account holder controls their
+     * personal password, which unlocks sensitive actions such as replacing
+     * documents and changing the phone number.
+     */
+    public function verify(Member $member, ActivityLogger $activity): RedirectResponse
+    {
+        Gate::authorize('update', $member);
+
+        if ($member->uses_default_password) {
+            return redirect()->route('admin.members.show', $member)
+                ->with('status', 'Mwanachama aweke kwanza nenosiri lake binafsi (si '.Member::DEFAULT_PASSWORD.'), kisha umthibitishe.');
+        }
+
+        $member->forceFill(['verified_at' => now()])->save();
+
+        $activity->log('member.verified', $member);
+
+        return redirect()->route('admin.members.show', $member)->with('success', 'Akaunti imethibitishwa.');
     }
 }

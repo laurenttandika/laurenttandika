@@ -2,6 +2,11 @@
 <x-layouts.admin title="Ongeza Mchangiaji">
     <x-event-tabs :event="$event" />
 
+    <p class="mb-4 text-sm text-stone-600">
+        Una orodha ndefu?
+        <a href="{{ route('admin.events.participants.import', $event) }}" class="font-semibold text-burgundy-700 hover:underline">Pakia kutoka Excel/CSV</a>
+    </p>
+
     <form method="POST" action="{{ route('admin.events.participants.store', $event) }}" enctype="multipart/form-data"
           class="card max-w-2xl space-y-5 p-6 sm:p-8"
           x-data="submitOnce()" @submit="submit" novalidate>
@@ -74,9 +79,9 @@
             </div>
         </fieldset>
 
-        @if ($event->requires_id)
-            @include('member._document-input', ['required' => false])
-        @endif
+        @foreach ($event->requiredDocumentTypes() as $type)
+            @include('member._document-input', ['event' => $event, 'type' => $type, 'required' => false])
+        @endforeach
 
         <label class="flex items-center gap-3 text-sm">
             <input type="hidden" name="public_display_consent" value="0">

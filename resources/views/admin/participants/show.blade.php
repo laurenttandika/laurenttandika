@@ -3,6 +3,26 @@
     @include('admin.participants._header')
 
 
+    @unless ($participant->isApproved())
+        <section class="card mb-6 flex flex-col gap-4 border-amber-200 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <x-status-badge :status="$participant->status" />
+                @if ($participant->rejection_reason)
+                    <p class="mt-2 text-sm text-stone-600">Sababu: {{ $participant->rejection_reason }}</p>
+                @endif
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <form method="POST" action="{{ route('admin.applications.approve', $participant) }}" x-data="submitOnce()" @submit="submit">
+                    @csrf
+                    <button type="submit" class="btn-primary" :disabled="submitting"><x-icon name="check" class="size-4" /> Idhinisha</button>
+                </form>
+                @if ($participant->isPending())
+                    <a href="{{ route('admin.applications.index', ['tukio' => $event->slug]) }}" class="btn-secondary">Kataa kwenye Maombi</a>
+                @endif
+            </div>
+        </section>
+    @endunless
+
     <div class="grid gap-6 lg:grid-cols-3">
         <div class="space-y-6 lg:col-span-2">
             <section class="card p-5 sm:p-6">
@@ -15,33 +35,34 @@
                 </dl>
             </section>
 
-            @if ($event->requires_id)
+            @foreach ($event->requiredDocumentTypes() as $type)
+                @php($document = $participant->document($type))
                 <section class="card p-5 sm:p-6">
                     <div class="flex items-center justify-between">
-                        <h2 class="heading-serif text-xl">Kitambulisho</h2>
-                        @if ($participant->identityDocument)
+                        <h2 class="heading-serif text-xl">{{ $event->documentLabel($type) }}</h2>
+                        @if ($document)
                             <div class="flex gap-2">
-                                <a href="{{ route('admin.participants.document', $participant) }}" target="_blank" rel="noopener" class="btn-secondary btn-sm"><x-icon name="eye" class="size-4" /> Fungua</a>
-                                <a href="{{ route('admin.participants.document', [$participant, 'download' => 1]) }}" class="btn-secondary btn-sm"><x-icon name="download" class="size-4" /></a>
+                                <a href="{{ route('admin.participants.document', [$participant, 'aina' => $type->value]) }}" target="_blank" rel="noopener" class="btn-secondary btn-sm"><x-icon name="eye" class="size-4" /> Fungua</a>
+                                <a href="{{ route('admin.participants.document', [$participant, 'aina' => $type->value, 'download' => 1]) }}" class="btn-secondary btn-sm"><x-icon name="download" class="size-4" /></a>
                             </div>
                         @endif
                     </div>
-                    @if ($document = $participant->identityDocument)
+                    @if ($document)
                         <div class="mt-4 overflow-hidden rounded-xl border border-stone-200 bg-stone-50">
                             @if ($document->isImage())
-                                <img src="{{ route('admin.participants.document', $participant) }}" alt="Kitambulisho" class="mx-auto max-h-[28rem] w-auto object-contain" loading="lazy">
+                                <img src="{{ route('admin.participants.document', [$participant, 'aina' => $type->value]) }}" alt="{{ $event->documentLabel($type) }}" class="mx-auto max-h-[28rem] w-auto object-contain" loading="lazy">
                             @else
                                 <div class="flex flex-col items-center gap-2 px-4 py-8">
                                     <x-icon name="file-text" class="size-10 text-burgundy-600" />
-                                    <a href="{{ route('admin.participants.document', $participant) }}" target="_blank" rel="noopener" class="btn-primary btn-sm">Fungua PDF</a>
+                                    <a href="{{ route('admin.participants.document', [$participant, 'aina' => $type->value]) }}" target="_blank" rel="noopener" class="btn-primary btn-sm">Fungua PDF</a>
                                 </div>
                             @endif
                         </div>
                     @else
-                        <p class="mt-2 text-sm text-stone-500">Hakijapakiwa.</p>
+                        <p class="mt-2 text-sm text-gold-700">Haijapakiwa. Mshiriki ataombwa kuipakia akiingia.</p>
                     @endif
                 </section>
-            @endif
+            @endforeach
 
             <section class="card">
                 <h2 class="heading-serif border-b border-stone-200 px-5 py-4 text-xl">Historia</h2>

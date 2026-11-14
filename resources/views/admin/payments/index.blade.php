@@ -16,6 +16,12 @@
         <section class="card p-5 sm:p-6 lg:col-span-2">
             <h2 class="heading-serif text-xl">Rekodi Mchango</h2>
 
+            @cannot('recordPayment', $participant)
+                <p class="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                    Michango inarekodiwa kwa washiriki walioidhinishwa tu.
+                    <a href="{{ route('admin.participants.show', $participant) }}" class="font-semibold underline">Idhinisha kwanza</a>
+                </p>
+            @else
             <form method="POST" action="{{ route('admin.participants.payments.store', $participant) }}" class="mt-5 space-y-4"
                   x-data="submitOnce()" @submit="submit" novalidate>
                 @csrf
@@ -25,6 +31,7 @@
                     <span x-text="submitting ? 'Inarekodi...' : 'Rekodi Mchango'">Rekodi Mchango</span>
                 </button>
             </form>
+            @endcannot
         </section>
 
         <section class="card lg:col-span-3">

@@ -24,9 +24,12 @@ class ProfileController extends Controller
 
         $member->fill([
             'full_name' => $request->validated('full_name'),
-            'phone_number' => $request->normalizedPhoneNumber(),
             'email' => $request->validated('email'),
         ]);
+
+        if ($member->canManageSensitiveDetails()) {
+            $member->phone_number = $request->normalizedPhoneNumber();
+        }
 
         $old = array_intersect_key($member->getOriginal(), $member->getDirty());
         $member->save();

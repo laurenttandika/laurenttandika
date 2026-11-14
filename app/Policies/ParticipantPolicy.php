@@ -30,7 +30,18 @@ class ParticipantPolicy
         return $admin->is_active && $admin->isSuperAdmin();
     }
 
+    /**
+     * Payments are only recorded for confirmed (approved) event members.
+     */
     public function recordPayment(Admin $admin, Participant $participant): bool
+    {
+        return $admin->is_active && $participant->isApproved();
+    }
+
+    /**
+     * Approving or rejecting applications to join an event.
+     */
+    public function review(Admin $admin, Participant $participant): bool
     {
         return $admin->is_active;
     }

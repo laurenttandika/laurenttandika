@@ -64,7 +64,7 @@ test('the activity log hides secrets', function () {
     $member = Member::factory()->create(['full_name' => 'Maria Mushi']);
     actingAsMember($member);
     $this->put(route('member.password.update'), [
-        'current_password' => 'MARIA',
+        'current_password' => Member::DEFAULT_PASSWORD,
         'password' => 'NewSecret2026',
         'password_confirmation' => 'NewSecret2026',
     ]);

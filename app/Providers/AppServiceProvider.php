@@ -78,13 +78,26 @@ class AppServiceProvider extends ServiceProvider
 
     private function configureRateLimiting(): void
     {
-        RateLimiter::for('member-login', fn (Request $request) => [
-            Limit::perMinute(5)->by('member-login:'.preg_replace('/\D/', '', $request->string('phone_number')->toString()).'|'.$request->ip()),
-            Limit::perMinute(20)->by('member-login-ip:'.$request->ip()),
-            Limit::perHour(60)->by('member-login-hourly:'.$request->ip()),
-        ]);
+        // Phone numbers are widely known and many accounts use the shared
+        // default password, so guessing is limited per phone across all IPs too.
+        RateLimiter::for('member-login', function (Request $request) {
+            $phone = preg_replace('/\D/', '', $request->string('phone_number')->toString());
+
+            return [
+                Limit::perMinute(5)->by('member-login:'.$phone.'|'.$request->ip()),
+                Limit::perHour(20)->by('member-login-phone:'.$phone),
+                Limit::perMinute(20)->by('member-login-ip:'.$request->ip()),
+                Limit::perHour(60)->by('member-login-hourly:'.$request->ip()),
+            ];
+        });
 
         RateLimiter::for('member-signup', fn (Request $request) => Limit::perHour(10)->by('member-signup:'.$request->ip()));
+
+        // Generous enough for a parish group registering on one Wi-Fi network.
+        RateLimiter::for('event-registration', fn (Request $request) => [
+            Limit::perMinute(10)->by('event-registration:'.$request->ip()),
+            Limit::perHour(60)->by('event-registration-hourly:'.$request->ip()),
+        ]);
 
         RateLimiter::for('admin-login', fn (Request $request) => [
             Limit::perMinute(5)->by('admin-login:'.Str::transliterate(Str::lower($request->string('email')->toString())).'|'.$request->ip()),

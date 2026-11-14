@@ -46,7 +46,7 @@ class StoreParticipantRequest extends FormRequest
                 ContributionMode::Voluntary => ['exclude'],
             },
             'public_display_consent' => ['nullable', 'boolean'],
-            'document' => $event->requires_id ? $this->documentRules(required: false) : ['exclude'],
+            ...$this->eventDocumentRules($event, fn () => false),
             'uuid' => ['required', 'uuid'],
             'payment_amount' => ['nullable', 'integer', 'min:1', 'max:100000000'],
             'payment_method' => ['required_with:payment_amount', 'nullable', Rule::enum(PaymentMethod::class)],

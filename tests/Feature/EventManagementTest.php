@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\ContributionMode;
+use App\Enums\DocumentRequirement;
 use App\Models\Event;
 use App\Models\Participant;
 use App\Models\Payment;
@@ -68,12 +69,47 @@ test('slugs are unique and never collide with admin pages', function () {
     expect(Event::pluck('slug')->all())->toBe(['jipya-2', 'jipya-3']);
 });
 
-test('the ID requirement only applies with self-registration', function () {
+test('document requirements are configured per event, independently of self-registration', function () {
     actingAsSuperAdmin();
 
-    $this->post(route('admin.events.store'), eventData(['requires_id' => '1', 'self_registration' => '0']));
+    $this->post(route('admin.events.store'), eventData([
+        'self_registration' => '0',
+        'document_requirement' => 'both',
+        'other_document_label' => 'Barua ya Parokia',
+        'other_document_types' => ['pdf', 'exe'],
+    ]))->assertSessionHasErrors('other_document_types.1');
 
-    expect(Event::sole()->requires_id)->toBeFalse();
+    $this->post(route('admin.events.store'), eventData([
+        'self_registration' => '0',
+        'document_requirement' => 'both',
+        'other_document_label' => 'Barua ya Parokia',
+        'other_document_types' => ['pdf'],
+    ]))->assertRedirect();
+
+    expect(Event::sole())
+        ->document_requirement->toBe(DocumentRequirement::Both)
+        ->other_document_label->toBe('Barua ya Parokia')
+        ->other_document_types->toBe('pdf');
+});
+
+test('events without a document setting require no documents', function () {
+    actingAsSuperAdmin();
+
+    $this->post(route('admin.events.store'), eventData())->assertRedirect();
+
+    expect(Event::sole()->document_requirement)->toBe(DocumentRequirement::None);
+});
+
+test('administrators can choose the registration link', function () {
+    actingAsSuperAdmin();
+    Event::factory()->create(['slug' => 'imechukuliwa']);
+
+    $this->post(route('admin.events.store'), eventData(['slug' => 'Safari Morogoro']))->assertSessionHasErrors('slug');
+    $this->post(route('admin.events.store'), eventData(['slug' => 'imechukuliwa']))->assertSessionHasErrors('slug');
+    $this->post(route('admin.events.store'), eventData(['name' => 'Safari ya Morogoro', 'slug' => 'safari-morogoro']))
+        ->assertRedirect(route('admin.events.show', 'safari-morogoro'));
+
+    expect(Event::where('slug', 'safari-morogoro')->sole()->registrationUrl())->toEndWith('/jisajili/safari-morogoro');
 });
 
 test('a new fixed amount can be applied to existing participants', function () {

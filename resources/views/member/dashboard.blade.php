@@ -11,12 +11,21 @@
                 <div class="min-w-0">
                     <p class="font-semibold">{{ $participation->event->name }}</p>
                     <x-deadlines :event="$participation->event" :registration="false" class="mt-1" />
-                    <p class="mt-1 text-sm text-stone-600">
-                        {{ Money::tzs($summary->paidAmount) }}
-                        @if ($summary->hasObligation())<span class="text-stone-400">/ {{ Money::tzs($summary->expectedAmount) }}</span>@endif
-                    </p>
+                    @if ($participation->isApproved())
+                        <p class="mt-1 text-sm text-stone-600">
+                            {{ Money::tzs($summary->paidAmount) }}
+                            @if ($summary->hasObligation())<span class="text-stone-400">/ {{ Money::tzs($summary->expectedAmount) }}</span>@endif
+                        </p>
+                    @endif
+                    @if ($participation->missingDocumentTypes() !== [] && ! $participation->isRejected())
+                        <p class="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-gold-700"><x-icon name="upload" class="size-3.5" /> Pakia nyaraka zinazohitajika</p>
+                    @endif
                 </div>
-                @if ($summary->status())<x-status-badge :status="$summary->status()" />@endif
+                @if (! $participation->isApproved())
+                    <x-status-badge :status="$participation->status" />
+                @elseif ($summary->status())
+                    <x-status-badge :status="$summary->status()" />
+                @endif
             </a>
         @empty
             <p class="card p-6 text-center text-sm text-stone-500">Bado hujajiunga na tukio lolote.</p>
@@ -33,7 +42,7 @@
                         <p class="text-xs text-stone-500">{{ $event->contribution_mode->label() }}@if ($event->event_date) · {{ $event->event_date->translatedFormat('j F Y') }}@endif</p>
                         <x-deadlines :event="$event" class="mt-1" />
                     </div>
-                    <a href="{{ route('member.events.join', $event) }}" class="btn-primary btn-sm"><x-icon name="user-plus" class="size-4" /> Jisajili</a>
+                    <a href="{{ route('events.join', $event) }}" class="btn-primary btn-sm"><x-icon name="user-plus" class="size-4" /> Jiunge</a>
                 </div>
             @endforeach
         </section>

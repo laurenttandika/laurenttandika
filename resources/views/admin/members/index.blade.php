@@ -26,8 +26,9 @@
                         <td class="table-td hidden sm:table-cell">{{ $member->displayPhoneNumber() ?: '—' }}</td>
                         <td class="table-td hidden md:table-cell">
                             @if (! $member->canLogIn())<span class="text-xs text-stone-400">—</span>
-                            @elseif ($member->hasActivatedAccount())<span class="text-xs font-semibold text-emerald-700">Imewashwa</span>
-                            @else<span class="text-xs text-gold-700">Bado</span>@endif
+                            @elseif ($member->canManageSensitiveDetails())<span class="text-xs font-semibold text-emerald-700">Imethibitishwa</span>
+                            @elseif (! $member->uses_default_password)<span class="text-xs text-stone-600">Nenosiri binafsi</span>
+                            @else<span class="text-xs text-gold-700">Nenosiri la mwanzo</span>@endif
                         </td>
                         <td class="table-td text-right">{{ $member->participations_count }}</td>
                         <td class="table-td text-right font-semibold tabular-nums">{{ Money::tzs($member->total_paid) }}</td>

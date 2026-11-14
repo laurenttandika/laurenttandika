@@ -4,7 +4,6 @@ namespace App\Http\Requests\Member;
 
 use App\Http\Requests\Concerns\ParticipantDetailsRules;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rules\Password;
 
 class SignupRequest extends FormRequest
 {
@@ -23,8 +22,7 @@ class SignupRequest extends FormRequest
         return [
             'full_name' => $this->nameRules(),
             'phone_number' => $this->phoneRules(required: true),
-            'password' => ['required', 'confirmed', Password::min(8)],
-            'privacy_consent' => ['accepted'],
+            'password' => $this->memberPasswordRules(required: false),
         ];
     }
 
@@ -34,7 +32,7 @@ class SignupRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'privacy_consent.accepted' => 'Lazima ukubali matumizi ya taarifa zako.',
+            'password.min' => 'Nenosiri liwe na angalau herufi :min.',
         ];
     }
 }

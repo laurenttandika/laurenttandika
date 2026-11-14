@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use App\Enums\DocumentType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['storage_disk', 'storage_path', 'original_filename', 'mime_type', 'file_size', 'uploaded_at'])]
+#[Fillable(['type', 'storage_disk', 'storage_path', 'original_filename', 'mime_type', 'file_size', 'uploaded_at'])]
 #[Hidden(['storage_disk', 'storage_path'])]
 class IdentityDocument extends Model
 {
@@ -17,6 +18,7 @@ class IdentityDocument extends Model
     protected function casts(): array
     {
         return [
+            'type' => DocumentType::class,
             'file_size' => 'integer',
             'uploaded_at' => 'datetime',
         ];

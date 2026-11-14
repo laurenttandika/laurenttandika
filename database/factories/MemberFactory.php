@@ -24,11 +24,20 @@ class MemberFactory extends Factory
     }
 
     /**
-     * A member who has already chosen their own password.
+     * A verified member with their own personal password.
      */
     public function activated(string $password = 'Siri2026!'): static
     {
-        return $this->state(fn () => ['password' => $password, 'must_change_password' => false]);
+        return $this->state(fn () => ['password' => $password, 'uses_default_password' => false, 'verified_at' => now()]);
+    }
+
+    /**
+     * A member with a personal password who has not been verified
+     * (e.g. they changed the shared default password themselves).
+     */
+    public function unverified(string $password = 'Siri2026!'): static
+    {
+        return $this->state(fn () => ['password' => $password, 'uses_default_password' => false, 'verified_at' => null]);
     }
 
     public function withoutPhone(): static

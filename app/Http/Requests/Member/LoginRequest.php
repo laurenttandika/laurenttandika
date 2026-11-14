@@ -15,6 +15,7 @@ class LoginRequest extends FormRequest
         return [
             'phone_number' => ['required', 'string', 'max:20'],
             'password' => ['required', 'string', 'max:255'],
+            'tukio' => ['nullable', 'string', 'max:120'],
         ];
     }
 

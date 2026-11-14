@@ -17,7 +17,7 @@ class AccountController extends Controller
 
         $participations = $member->participations()
             ->withPaidAmount()
-            ->with('event')
+            ->with(['event', 'documents'])
             ->latest('registered_at')
             ->get();
 

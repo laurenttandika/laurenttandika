@@ -7,6 +7,9 @@ use App\Http\Requests\Concerns\ParticipantDetailsRules;
 use App\Models\Event;
 use Illuminate\Foundation\Http\FormRequest;
 
+/**
+ * A logged-in member applying to join another event.
+ */
 class JoinEventRequest extends FormRequest
 {
     use ParticipantDetailsRules;
@@ -28,8 +31,7 @@ class JoinEventRequest extends FormRequest
             'expected_amount' => $event->contribution_mode === ContributionMode::Pledge
                 ? ['required', 'integer', 'min:1', 'max:100000000']
                 : ['exclude'],
-            'document' => $event->requires_id ? $this->documentRules(required: true) : ['exclude'],
-            'privacy_consent' => ['accepted'],
+            ...$this->eventDocumentRules($event, fn () => true),
             'public_display_consent' => ['nullable', 'boolean'],
         ];
     }
@@ -40,8 +42,9 @@ class JoinEventRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'privacy_consent.accepted' => 'Lazima ukubali matumizi ya taarifa zako.',
             'expected_amount.required' => 'Weka kiasi cha ahadi yako.',
+            'document.required' => 'Pakia picha ya kitambulisho chako.',
+            'other_document.required' => 'Pakia nyaraka zinazohitajika.',
         ];
     }
 }

@@ -37,13 +37,13 @@
             Onyesha jina hadharani
         </label>
 
-        @if ($event->requires_id)
-            @if (! $participant->identityDocument || auth('admin')->user()->can('replaceDocument', $participant))
-                @include('member._document-input', ['required' => false])
+        @foreach ($event->requiredDocumentTypes() as $type)
+            @if (! $participant->document($type) || auth('admin')->user()->can('replaceDocument', $participant))
+                @include('member._document-input', ['event' => $event, 'type' => $type, 'required' => false])
             @else
-                <p class="text-sm text-stone-500">Kubadilisha kitambulisho: Msimamizi Mkuu pekee.</p>
+                <p class="text-sm text-stone-500">Kubadilisha {{ mb_strtolower($event->documentLabel($type)) }}: Msimamizi Mkuu pekee.</p>
             @endif
-        @endif
+        @endforeach
 
         <div class="flex gap-2">
             <button type="submit" class="btn-primary" :disabled="submitting"><x-icon name="check" class="size-4" /> Hifadhi</button>

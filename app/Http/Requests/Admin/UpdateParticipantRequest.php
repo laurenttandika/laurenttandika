@@ -15,8 +15,10 @@ class UpdateParticipantRequest extends FormRequest
         /** @var Participant $participant */
         $participant = $this->route('participant');
 
-        if ($participant->event->requires_id && $this->hasFile('document') && $participant->identityDocument()->exists() && ! $this->user()->can('replaceDocument', $participant)) {
-            return false;
+        foreach ($participant->event->requiredDocumentTypes() as $type) {
+            if ($this->hasFile($type->inputName()) && $participant->document($type) !== null && ! $this->user()->can('replaceDocument', $participant)) {
+                return false;
+            }
         }
 
         return $this->user()->can('update', $participant);
@@ -41,7 +43,7 @@ class UpdateParticipantRequest extends FormRequest
             'phone_number' => $this->phoneRules(required: false, ignoreMemberId: $participant->member_id),
             'expected_amount' => $hasObligation ? ['required', 'integer', 'min:0', 'max:100000000'] : ['exclude'],
             'public_display_consent' => ['nullable', 'boolean'],
-            'document' => $participant->event->requires_id ? $this->documentRules(required: false) : ['exclude'],
+            ...$this->eventDocumentRules($participant->event, fn () => false),
         ];
     }
 }

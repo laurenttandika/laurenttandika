@@ -20,7 +20,7 @@
             <x-deadlines :event="$event" class="mt-3" />
         </div>
         @if ($event->acceptsSelfRegistration())
-            <a href="{{ route('member.events.join', $event) }}" class="btn-primary"><x-icon name="user-plus" class="size-4" /> Jisajili</a>
+            <a href="{{ route('events.join', $event) }}" class="btn-primary"><x-icon name="user-plus" class="size-4" /> Jiunge</a>
         @endif
     </div>
 

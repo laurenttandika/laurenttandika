@@ -26,7 +26,7 @@ test('the register button only shows for open self-registration events', functio
     $open = selfRegistrationEvent(['name' => 'Safari Wazi']);
     $voluntary = Event::factory()->create();
 
-    $this->get(route('events.show', $open))->assertSee(route('member.events.join', $open));
+    $this->get(route('events.show', $open))->assertSee(route('events.join', $open))->assertSee('Jiunge');
     $this->get(route('events.show', $voluntary))->assertDontSee('/jisajili', false);
 });
 

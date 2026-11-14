@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 /**
- * New people create their own account with their phone number and a
- * password of their choice. Existing members already have an account.
+ * New people create their own account with their phone number. The password
+ * is optional and defaults to 12345678. Existing members already have an account.
  */
 class SignupController extends Controller
 {
@@ -27,11 +27,9 @@ class SignupController extends Controller
             'full_name' => $request->validated('full_name'),
             'phone_number' => $request->normalizedPhoneNumber(),
         ]);
-        $member->forceFill([
-            'password' => $request->validated('password'),
-            'must_change_password' => false,
-            'last_login_at' => now(),
-        ])->save();
+        $member->assignPassword($request->validated('password'), verifyIfPersonal: true);
+        $member->last_login_at = now();
+        $member->save();
 
         Auth::guard('member')->login($member);
         $request->session()->regenerate();

@@ -1,8 +1,10 @@
 @props(['title' => null])
 @php
     $admin = auth('admin')->user();
+    $pendingApplications = \App\Models\Participant::query()->withStatus(\App\Enums\MembershipStatus::Pending)->count();
     $navigation = [
         ['route' => 'admin.dashboard', 'match' => ['admin.dashboard', 'admin.events.*', 'admin.participants.*'], 'label' => 'Matukio', 'icon' => 'calendar-days', 'visible' => true],
+        ['route' => 'admin.applications.index', 'match' => ['admin.applications.*'], 'label' => 'Maombi ya Kujiunga', 'icon' => 'inbox', 'visible' => true, 'badge' => $pendingApplications],
         ['route' => 'admin.members.index', 'match' => ['admin.members.*'], 'label' => 'Wanachama', 'icon' => 'contact', 'visible' => true],
         ['route' => 'admin.activity.index', 'match' => ['admin.activity.*'], 'label' => 'Kumbukumbu', 'icon' => 'history', 'visible' => $admin->can('view-activity-logs')],
         ['route' => 'admin.settings.edit', 'match' => ['admin.settings.*'], 'label' => 'Mipangilio', 'icon' => 'settings', 'visible' => $admin->can('manage-settings')],
@@ -56,6 +58,9 @@
                    @if ($active) aria-current="page" @endif>
                     <x-icon :name="$item['icon']" class="size-5" />
                     {{ $item['label'] }}
+                    @if (($item['badge'] ?? 0) > 0)
+                        <span @class(['ml-auto rounded-full px-2 py-0.5 text-xs font-bold', 'bg-white text-burgundy-800' => $active, 'bg-gold-100 text-gold-700' => ! $active])>{{ $item['badge'] }}</span>
+                    @endif
                 </a>
             @endforeach
 

@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\ContributionMode;
+use App\Enums\DocumentRequirement;
 use App\Models\Event;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -22,7 +23,7 @@ class EventFactory extends Factory
             'default_amount' => null,
             'is_published' => true,
             'self_registration' => false,
-            'requires_id' => false,
+            'document_requirement' => DocumentRequirement::None,
             'registration_open' => true,
             'editing_enabled' => true,
             'public_list' => true,
@@ -45,6 +46,21 @@ class EventFactory extends Factory
      */
     public function withSelfRegistration(bool $requiresId = true): static
     {
-        return $this->state(fn () => ['self_registration' => true, 'requires_id' => $requiresId]);
+        return $this->state(fn () => [
+            'self_registration' => true,
+            'document_requirement' => $requiresId ? DocumentRequirement::IdImage : DocumentRequirement::None,
+        ]);
+    }
+
+    /**
+     * @param  list<string>  $fileTypes
+     */
+    public function requiringDocuments(DocumentRequirement $requirement, string $otherLabel = 'Barua ya Parokia', array $fileTypes = ['pdf']): static
+    {
+        return $this->state(fn () => [
+            'document_requirement' => $requirement,
+            'other_document_label' => $requirement->requiresOtherDocument() ? $otherLabel : null,
+            'other_document_types' => $requirement->requiresOtherDocument() ? implode(',', $fileTypes) : null,
+        ]);
     }
 }

@@ -35,7 +35,7 @@
                 <div class="mt-5 flex flex-wrap gap-2">
                     <a href="{{ route('events.show', $event) }}" class="btn-secondary flex-1">Angalia</a>
                     @if ($event->acceptsSelfRegistration())
-                        <a href="{{ route('member.events.join', $event) }}" class="btn-primary flex-1"><x-icon name="user-plus" class="size-4" /> Jisajili</a>
+                        <a href="{{ route('events.join', $event) }}" class="btn-primary flex-1"><x-icon name="user-plus" class="size-4" /> Jiunge</a>
                     @endif
                 </div>
             </article>

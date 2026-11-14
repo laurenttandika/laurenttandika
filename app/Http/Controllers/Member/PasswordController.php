@@ -10,6 +10,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
+/**
+ * Voluntary password change from the account settings.
+ */
 class PasswordController extends Controller
 {
     public function edit(Request $request): View
@@ -22,10 +25,8 @@ class PasswordController extends Controller
         /** @var Member $member */
         $member = $request->user('member');
 
-        $member->forceFill([
-            'password' => $request->validated('password'),
-            'must_change_password' => false,
-        ])->save();
+        $member->assignPassword($request->validated('password'));
+        $member->save();
 
         $request->session()->regenerate();
 

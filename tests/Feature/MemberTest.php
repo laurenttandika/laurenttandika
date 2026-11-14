@@ -56,20 +56,35 @@ test('member routes do not accept sequential identifiers', function () {
     $this->get('/admin/wanachama/'.$member->id)->assertNotFound();
 });
 
-test('administrators can reset a member password back to the first name', function () {
+test('administrators can reset a member password back to the default', function () {
     actingAsAdmin();
     $member = Member::factory()->activated('Mwanga2026')->create(['full_name' => 'Maria Mushi', 'phone_number' => '+255712345678']);
 
     $this->post(route('admin.members.reset-password', $member))
         ->assertRedirect(route('admin.members.show', $member))
-        ->assertSessionHas('success', fn (string $message) => str_contains($message, 'MARIA'));
+        ->assertSessionHas('success', fn (string $message) => str_contains($message, '12345678'));
 
-    expect($member->fresh()->must_change_password)->toBeTrue();
+    expect($member->fresh())
+        ->uses_default_password->toBeTrue()
+        ->canManageSensitiveDetails()->toBeFalse();
     $this->assertDatabaseHas('activity_logs', ['action' => 'member.password_reset']);
 
     $this->post(route('admin.logout'));
     $this->post(route('member.login.store'), ['phone_number' => '0712345678', 'password' => 'Mwanga2026'])->assertSessionHasErrors('phone_number');
-    $this->post(route('member.login.store'), ['phone_number' => '0712345678', 'password' => 'MARIA'])->assertRedirect(route('member.password.edit'));
+    $this->post(route('member.login.store'), ['phone_number' => '0712345678', 'password' => '12345678'])->assertRedirect(route('member.dashboard'));
+});
+
+test('administrators can verify an account that has a personal password', function () {
+    actingAsAdmin();
+    $onDefault = Member::factory()->create();
+    $personal = Member::factory()->unverified()->create();
+
+    $this->post(route('admin.members.verify', $onDefault))->assertSessionHas('status');
+    $this->post(route('admin.members.verify', $personal))->assertSessionHas('success');
+
+    expect($onDefault->fresh()->canManageSensitiveDetails())->toBeFalse()
+        ->and($personal->fresh()->canManageSensitiveDetails())->toBeTrue();
+    $this->assertDatabaseHas('activity_logs', ['action' => 'member.verified', 'subject_id' => $personal->id]);
 });
 
 test('a reset signs the member out of existing sessions', function () {

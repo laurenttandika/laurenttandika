@@ -9,7 +9,8 @@ use App\Support\PhoneNumber;
 use Illuminate\Support\Collection;
 
 /**
- * Rows shared by the Excel, CSV and PDF reports. Never includes ID documents or edit links.
+ * Rows shared by the Excel, CSV and PDF reports (approved participants only).
+ * Never includes documents, passwords or edit links.
  */
 class ContributionReport
 {
@@ -18,7 +19,7 @@ class ContributionReport
      */
     public function rows(Event $event): Collection
     {
-        return $event->participants()
+        return $event->approvedParticipants()
             ->withPaidAmount()
             ->with('member:id,full_name,phone_number')
             ->orderByMemberName()
