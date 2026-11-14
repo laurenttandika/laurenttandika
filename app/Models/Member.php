@@ -41,7 +41,7 @@ class Member extends Authenticatable
      */
     public const DEFAULT_PASSWORD = '12345678';
 
-    public const MIN_PASSWORD_LENGTH = 4;
+    public const MIN_PASSWORD_LENGTH = 6;
 
     protected static function booted(): void
     {

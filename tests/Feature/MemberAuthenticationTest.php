@@ -39,7 +39,7 @@ test('members can change their password voluntarily', function () {
         ->canManageSensitiveDetails()->toBeFalse();
 });
 
-test('the new password must be at least 4 characters and not the default or first name', function (string $password) {
+test('the new password must be at least 6 characters and not the default or first name', function (string $password) {
     actingAsMember($this->member->fresh());
 
     $this->put(route('member.password.update'), [
@@ -49,7 +49,7 @@ test('the new password must be at least 4 characters and not the default or firs
     ])->assertSessionHasErrors('password');
 
     expect($this->member->fresh()->uses_default_password)->toBeTrue();
-})->with(['maria', 'MARIA', 'abc']);
+})->with(['maria', 'MARIA', 'abc', 'Imani']);
 
 test('accounts created before the 12345678 default keep their old password', function () {
     $legacy = Member::factory()->create(['full_name' => 'Yusufu Kombo', 'phone_number' => '+255713222333', 'password' => 'YUSUFU']);

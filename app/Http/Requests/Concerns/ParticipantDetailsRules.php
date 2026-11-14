@@ -111,7 +111,7 @@ trait ParticipantDetailsRules
     }
 
     /**
-     * Participant passwords: short and simple on purpose (at least 4 characters).
+     * Participant passwords: simple on purpose (at least 6 characters).
      *
      * @return array<string, mixed>
      */

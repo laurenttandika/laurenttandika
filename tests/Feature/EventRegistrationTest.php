@@ -94,7 +94,7 @@ test('the password defaults to 12345678 when left blank', function () {
         ->assertRedirect(route('member.dashboard'));
 });
 
-test('participants can choose their own password of at least 4 characters', function (string $password) {
+test('participants can choose their own password of at least 6 characters', function (string $password) {
     $event = selfRegistrationEvent(requiresId: false);
 
     $this->post(route('events.join.store', $event), registrationData(['password' => $password]))->assertRedirect();
@@ -103,15 +103,15 @@ test('participants can choose their own password of at least 4 characters', func
     expect(Hash::check($password, $member->password))->toBeTrue()
         ->and($member->uses_default_password)->toBeFalse()
         ->and($member->canManageSensitiveDetails())->toBeTrue();
-})->with(['four characters' => ['Imani'], 'six characters' => ['Mwanga'], 'minimum' => ['abcd']]);
+})->with(['six characters' => ['Mwanga'], 'longer' => ['Siri-Yangu-2026'], 'minimum' => ['abcdef']]);
 
-test('passwords shorter than 4 characters are rejected', function () {
+test('passwords shorter than 6 characters are rejected', function (string $password) {
     $event = selfRegistrationEvent(requiresId: false);
 
-    $this->post(route('events.join.store', $event), registrationData(['password' => 'abc']))->assertSessionHasErrors('password');
+    $this->post(route('events.join.store', $event), registrationData(['password' => $password]))->assertSessionHasErrors('password');
 
     expect(Member::count())->toBe(0);
-});
+})->with(['three' => ['abc'], 'five' => ['Imani']]);
 
 test('passwords are stored hashed and never shown to administrators', function () {
     $event = selfRegistrationEvent(requiresId: false);
