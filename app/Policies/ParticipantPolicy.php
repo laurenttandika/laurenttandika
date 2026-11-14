@@ -7,11 +7,6 @@ use App\Models\Participant;
 
 class ParticipantPolicy
 {
-    public function viewAny(Admin $admin): bool
-    {
-        return $admin->is_active;
-    }
-
     public function view(Admin $admin, Participant $participant): bool
     {
         return $admin->is_active;
@@ -41,11 +36,6 @@ class ParticipantPolicy
     }
 
     public function regenerateEditLink(Admin $admin, Participant $participant): bool
-    {
-        return $admin->is_active;
-    }
-
-    public function export(Admin $admin): bool
     {
         return $admin->is_active;
     }

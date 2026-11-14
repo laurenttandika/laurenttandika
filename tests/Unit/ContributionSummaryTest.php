@@ -22,6 +22,14 @@ test('overpayments are reported as credit, never a negative balance', function (
         ->and($summary->credit())->toBe(12000);
 });
 
+test('voluntary contributions have no balance or status', function () {
+    $summary = new ContributionSummary(null, 25000);
+
+    expect($summary->status())->toBeNull()
+        ->and($summary->balance())->toBe(0)
+        ->and($summary->credit())->toBe(0);
+});
+
 test('spreadsheet formulas in user text are neutralised', function () {
     expect(SpreadsheetSafe::text('=SUM(A1)'))->toBe("'=SUM(A1)")
         ->and(SpreadsheetSafe::text('@cmd'))->toBe("'@cmd")

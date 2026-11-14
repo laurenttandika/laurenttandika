@@ -1,7 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureAdminIsActive;
-use App\Http\Middleware\EnsureParticipantAccess;
+use App\Http\Middleware\EnsureMemberPasswordChanged;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -20,20 +20,19 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->alias([
-            'participant.access' => EnsureParticipantAccess::class,
+            'member.password_changed' => EnsureMemberPasswordChanged::class,
             'admin.active' => EnsureAdminIsActive::class,
         ]);
 
-        $middleware->redirectGuestsTo(fn () => route('admin.login'));
-        $middleware->redirectUsersTo(fn () => route('admin.dashboard'));
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('admin', 'admin/*') ? route('admin.login') : route('member.login'));
+        $middleware->redirectUsersTo(fn (Request $request) => $request->is('admin', 'admin/*') ? route('admin.dashboard') : route('member.dashboard'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontFlash([
             'current_password',
             'password',
             'password_confirmation',
-            'participant_password',
-            'participant_password_confirmation',
+
         ]);
 
         $exceptions->shouldRenderJsonWhen(

@@ -21,12 +21,14 @@ class PaymentController extends Controller
         Gate::authorize('view', $participant);
 
         $participant->load([
-            'contribution',
+            'event',
+            'member',
             'payments' => fn ($query) => $query->with(['recorder:id,name', 'reverser:id,name', 'replacedPayment:id,uuid,amount'])->latest('payment_date')->latest('id'),
         ]);
 
         return view('admin.payments.index', [
             'participant' => $participant,
+            'event' => $participant->event,
             'summary' => $participant->contributionSummary(),
             'methods' => PaymentMethod::cases(),
         ]);

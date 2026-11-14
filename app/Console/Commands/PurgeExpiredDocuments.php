@@ -2,45 +2,54 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Event;
 use App\Models\IdentityDocument;
 use App\Services\ActivityLogger;
 use App\Services\IdentityDocuments;
-use App\Services\Settings;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
 
 #[Signature('uwaka:purge-expired-documents {--force : Futa bila kuuliza}')]
-#[Description('Futa vitambulisho vyote baada ya tarehe ya mwisho ya uhifadhi kupita.')]
+#[Description('Futa vitambulisho vya matukio ambayo tarehe ya mwisho ya uhifadhi imepita.')]
 class PurgeExpiredDocuments extends Command
 {
-    public function handle(Settings $settings, IdentityDocuments $documents, ActivityLogger $activity): int
+    public function handle(IdentityDocuments $documents, ActivityLogger $activity): int
     {
-        $deadline = $settings->retentionDeadline();
+        $events = Event::query()
+            ->whereNotNull('retention_deadline')
+            ->whereDate('retention_deadline', '<', today())
+            ->get();
 
-        if ($deadline === null || $deadline->endOfDay()->isFuture()) {
-            $this->info('Tarehe ya mwisho ya uhifadhi bado haijafika. Hakuna kilichofutwa.');
+        $deletedTotal = 0;
 
-            return self::SUCCESS;
+        foreach ($events as $event) {
+            $query = IdentityDocument::query()->whereHas('participant', fn (Builder $query) => $query->where('event_id', $event->id));
+            $count = $query->count();
+
+            if ($count === 0) {
+                continue;
+            }
+
+            if (! $this->option('force') && ! $this->confirm("Futa vitambulisho {$count} vya \"{$event->name}\" kabisa?")) {
+                continue;
+            }
+
+            $query->lazyById()->each(fn (IdentityDocument $document) => $documents->delete($document));
+
+            $activity->log('retention.documents_purged', $event, newValues: [
+                'documents_deleted' => $count,
+                'retention_deadline' => $event->retention_deadline->toDateString(),
+            ]);
+
+            $deletedTotal += $count;
+            $this->info("{$event->name}: vitambulisho {$count} vimefutwa.");
         }
 
-        $count = IdentityDocument::query()->count();
-
-        if ($count === 0) {
-            $this->info('Hakuna vitambulisho vilivyobaki.');
-
-            return self::SUCCESS;
+        if ($deletedTotal === 0) {
+            $this->info('Hakuna vitambulisho vilivyofikia muda wa kufutwa.');
         }
-
-        if (! $this->option('force') && ! $this->confirm("Futa vitambulisho {$count} kabisa?")) {
-            return self::FAILURE;
-        }
-
-        IdentityDocument::query()->lazyById()->each(fn (IdentityDocument $document) => $documents->delete($document));
-
-        $activity->log('retention.documents_purged', newValues: ['documents_deleted' => $count, 'retention_deadline' => $deadline->toDateString()]);
-
-        $this->info("Vitambulisho {$count} vimefutwa.");
 
         return self::SUCCESS;
     }

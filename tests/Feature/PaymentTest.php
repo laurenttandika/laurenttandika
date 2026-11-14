@@ -178,19 +178,21 @@ test('the payment history page lists payments and their reversals', function () 
         ->assertSee('Rekodi Mchango');
 });
 
-test('contribution totals are calculated across participants', function () {
-    $other = Participant::factory()->create();
-    $third = Participant::factory()->create();
+test('contribution totals are calculated per event', function () {
+    $event = $this->participant->event;
+    $other = Participant::factory()->forEvent($event)->create();
+    $third = Participant::factory()->forEvent($event)->create();
+    Payment::factory()->for(Participant::factory())->create(['amount' => 70000]);
     Payment::factory()->for($this->participant)->create(['amount' => 40000]);
     Payment::factory()->for($other)->create(['amount' => 10000]);
     Payment::factory()->for($third)->create(['amount' => 50000]);
     Payment::factory()->for($third)->reversed()->create(['amount' => 99999]);
 
-    $totals = app(ContributionStatistics::class)->totals();
+    $totals = app(ContributionStatistics::class)->totals($event);
 
     expect($totals)
         ->participants->toBe(3)
-        ->requiredTotal->toBe(120000)
+        ->expectedTotal->toBe(120000)
         ->receivedTotal->toBe(100000)
         ->outstandingTotal->toBe(30000)
         ->creditTotal->toBe(10000)
@@ -201,11 +203,12 @@ test('contribution totals are calculated across participants', function () {
 
 test('administrators can filter participants by contribution status', function () {
     actingAsAdmin();
-    $paid = Participant::factory()->create(['full_name' => 'Amekamilisha Kabisa']);
+    $event = $this->participant->event;
+    $paid = Participant::factory()->forEvent($event)->named('Amekamilisha Kabisa')->create();
     Payment::factory()->for($paid)->create(['amount' => 40000]);
-    Participant::factory()->create(['full_name' => 'Hajalipa Bado']);
+    Participant::factory()->forEvent($event)->named('Hajalipa Bado')->create();
 
-    $this->get(route('admin.participants.index', ['status' => 'amekamilisha']))
+    $this->get(route('admin.events.participants.index', [$event, 'status' => 'amekamilisha']))
         ->assertOk()
         ->assertSee('Amekamilisha Kabisa')
         ->assertDontSee('Hajalipa Bado');

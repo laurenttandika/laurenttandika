@@ -2,12 +2,11 @@
 @php
     $admin = auth('admin')->user();
     $navigation = [
-        ['route' => 'admin.dashboard', 'match' => 'admin.dashboard', 'label' => 'Dashibodi', 'icon' => 'layout-dashboard', 'visible' => true],
-        ['route' => 'admin.participants.index', 'match' => 'admin.participants.*', 'label' => 'Washiriki', 'icon' => 'users', 'visible' => true],
-        ['route' => 'admin.reports.index', 'match' => 'admin.reports.*', 'label' => 'Ripoti', 'icon' => 'bar-chart-3', 'visible' => true],
-        ['route' => 'admin.activity.index', 'match' => 'admin.activity.*', 'label' => 'Kumbukumbu za Shughuli', 'icon' => 'history', 'visible' => $admin->can('view-activity-logs')],
-        ['route' => 'admin.settings.edit', 'match' => 'admin.settings.*', 'label' => 'Mipangilio', 'icon' => 'settings', 'visible' => $admin->can('manage-settings')],
-        ['route' => 'admin.admins.index', 'match' => 'admin.admins.*', 'label' => 'Wasimamizi', 'icon' => 'shield-check', 'visible' => $admin->can('viewAny', \App\Models\Admin::class)],
+        ['route' => 'admin.dashboard', 'match' => ['admin.dashboard', 'admin.events.*', 'admin.participants.*'], 'label' => 'Matukio', 'icon' => 'calendar-days', 'visible' => true],
+        ['route' => 'admin.members.index', 'match' => ['admin.members.*'], 'label' => 'Wanachama', 'icon' => 'contact', 'visible' => true],
+        ['route' => 'admin.activity.index', 'match' => ['admin.activity.*'], 'label' => 'Kumbukumbu', 'icon' => 'history', 'visible' => $admin->can('view-activity-logs')],
+        ['route' => 'admin.settings.edit', 'match' => ['admin.settings.*'], 'label' => 'Mipangilio', 'icon' => 'settings', 'visible' => $admin->can('manage-settings')],
+        ['route' => 'admin.admins.index', 'match' => ['admin.admins.*'], 'label' => 'Wasimamizi', 'icon' => 'shield-check', 'visible' => $admin->can('viewAny', \App\Models\Admin::class)],
     ];
 @endphp
 <!DOCTYPE html>
@@ -22,7 +21,7 @@
     <header class="sticky top-0 z-30 flex items-center justify-between border-b border-stone-200 bg-white px-4 py-3 lg:hidden">
         <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2">
             <x-cross class="h-7 w-5 text-burgundy-700" />
-            <span class="font-serif text-lg font-bold text-burgundy-800">UWAKA Msimamizi</span>
+            <span class="font-serif text-lg font-bold text-burgundy-800">{{ $appName }}</span>
         </a>
         <button type="button" class="inline-flex size-11 items-center justify-center rounded-lg text-burgundy-800 hover:bg-burgundy-50" @click="nav = true" aria-label="Fungua menyu">
             <x-icon name="menu" class="size-6" />
@@ -40,7 +39,7 @@
                 <x-cross class="h-9 w-7 text-burgundy-700" />
                 <span class="leading-tight">
                     <span class="block font-serif text-lg font-bold text-burgundy-800">{{ $appName }}</span>
-                    <span class="block text-xs text-stone-500">Eneo la Msimamizi</span>
+                    <span class="block text-xs text-stone-500">Msimamizi</span>
                 </span>
             </a>
             <button type="button" class="inline-flex size-10 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 lg:hidden" @click="nav = false" aria-label="Funga menyu">
@@ -51,7 +50,7 @@
         <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-4">
             @foreach ($navigation as $item)
                 @continue(! $item['visible'])
-                @php($active = request()->routeIs($item['match']))
+                @php($active = request()->routeIs(...$item['match']))
                 <a href="{{ route($item['route']) }}"
                    @class(['flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors', 'bg-burgundy-700 text-white' => $active, 'text-stone-700 hover:bg-burgundy-50 hover:text-burgundy-800' => ! $active])
                    @if ($active) aria-current="page" @endif>
@@ -60,7 +59,7 @@
                 </a>
             @endforeach
 
-            <a href="{{ route('contributions.public') }}" target="_blank" rel="noopener" class="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-stone-700 hover:bg-burgundy-50 hover:text-burgundy-800">
+            <a href="{{ route('home') }}" target="_blank" rel="noopener" class="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-stone-700 hover:bg-burgundy-50 hover:text-burgundy-800">
                 <x-icon name="eye" class="size-5" /> Ukurasa wa Umma
             </a>
         </nav>

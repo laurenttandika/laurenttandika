@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Models\Event;
 use App\Support\ContributionTotals;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -13,26 +14,40 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class SummarySheet implements FromArray, ShouldAutoSize, WithColumnFormatting, WithStrictNullComparison, WithStyles, WithTitle
 {
-    public function __construct(private ContributionTotals $totals) {}
+    public function __construct(private Event $event, private ContributionTotals $totals) {}
 
     /**
      * @return list<list<int|string>>
      */
     public function array(): array
     {
-        return [
-            ['UWAKA SAFARI MOROGORO — TAARIFA YA MICHANGO', ''],
-            ['Tarehe ya Ripoti', now()->format('d/m/Y H:i')],
+        $rows = [
+            ['UWAKA — '.mb_strtoupper($this->event->name), ''],
+            ['Aina ya mchango', $this->event->contribution_mode->label()],
+            ['Tarehe ya ripoti', now()->format('d/m/Y H:i')],
+            ['Mwisho wa michango', $this->event->contribution_deadline?->format('d/m/Y') ?? '—'],
             ['', ''],
-            ['Jumla ya Washiriki', $this->totals->participants],
-            ['Jumla ya Michango Inayotakiwa (TZS)', $this->totals->requiredTotal],
-            ['Jumla ya Michango Iliyopokelewa (TZS)', $this->totals->receivedTotal],
-            ['Jumla ya Salio (TZS)', $this->totals->outstandingTotal],
-            ['Jumla ya Ziada (TZS)', $this->totals->creditTotal],
-            ['Waliochangia Kikamilifu', $this->totals->completedCount],
-            ['Waliochangia Sehemu', $this->totals->partialCount],
-            ['Bado Hawajachangia', $this->totals->unpaidCount],
+            ['Washiriki', $this->totals->participants],
         ];
+
+        if ($this->event->contribution_mode->hasObligation()) {
+            $rows[] = [$this->event->contribution_mode->expectedLabel().' (TZS)', $this->totals->expectedTotal];
+        }
+
+        $rows[] = ['Imepokelewa (TZS)', $this->totals->receivedTotal];
+
+        if ($this->event->contribution_mode->hasObligation()) {
+            $rows[] = ['Salio (TZS)', $this->totals->outstandingTotal];
+            $rows[] = ['Wamekamilisha', $this->totals->completedCount];
+            $rows[] = ['Sehemu', $this->totals->partialCount];
+            $rows[] = ['Bado', $this->totals->unpaidCount];
+            $rows[] = ['Wamechelewa', $this->totals->overdueCount];
+        }
+
+        $rows[] = ['Matumizi (TZS)', $this->totals->expensesTotal];
+        $rows[] = ['Iliyobaki (TZS)', $this->totals->remaining()];
+
+        return $rows;
     }
 
     public function title(): string
@@ -55,7 +70,7 @@ class SummarySheet implements FromArray, ShouldAutoSize, WithColumnFormatting, W
     {
         return [
             1 => ['font' => ['bold' => true, 'size' => 14, 'color' => ['rgb' => '722F37']]],
-            'A4:A11' => ['font' => ['bold' => true]],
+            'A6:A20' => ['font' => ['bold' => true]],
         ];
     }
 }

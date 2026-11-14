@@ -1,7 +1,8 @@
 <?php
 
 use App\Models\Admin;
-use App\Services\Settings;
+use App\Models\Event;
+use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
@@ -48,23 +49,25 @@ expect()->extend('toBeOne', function () {
 */
 
 /**
- * Configure the shared participant registration password.
+ * A trip-style event: fixed amount, members join themselves, ID required.
+ *
+ * @param  array<string, mixed>  $attributes
  */
-function setParticipantPassword(string $password = 'Morogoro2026'): string
+function selfRegistrationEvent(array $attributes = [], bool $requiresId = true): Event
 {
-    app(Settings::class)->setParticipantPassword($password);
-
-    return $password;
+    return Event::factory()->fixed(40000)->withSelfRegistration($requiresId)->create($attributes)->fresh();
 }
 
 /**
- * Enter the shared participant password so participant routes are reachable.
+ * Log in as a member who has already changed the default password.
  */
-function withParticipantAccess(): void
+function actingAsMember(?Member $member = null): Member
 {
-    $password = setParticipantPassword();
+    $member ??= Member::factory()->activated()->create();
 
-    test()->post(route('participant.access.store'), ['password' => $password])->assertRedirect();
+    test()->actingAs($member, 'member');
+
+    return $member;
 }
 
 function actingAsAdmin(?Admin $admin = null): Admin

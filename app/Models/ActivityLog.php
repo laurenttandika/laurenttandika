@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
-#[Fillable(['admin_id', 'action', 'subject_type', 'subject_id', 'old_values', 'new_values', 'ip_address'])]
+#[Fillable(['admin_id', 'member_id', 'action', 'subject_type', 'subject_id', 'old_values', 'new_values', 'ip_address'])]
 class ActivityLog extends Model
 {
     public const UPDATED_AT = null;
@@ -22,18 +22,26 @@ class ActivityLog extends Model
         'admin.logout' => 'Msimamizi ametoka',
         'admin.created' => 'Msimamizi mpya ameongezwa',
         'admin.updated' => 'Taarifa za msimamizi zimebadilishwa',
-        'participant.registered' => 'Mshiriki amejisajili',
+        'event.created' => 'Tukio jipya limeundwa',
+        'event.updated' => 'Mipangilio ya tukio imebadilishwa',
+        'member.updated' => 'Taarifa za mwanachama zimebadilishwa',
+        'member.signed_up' => 'Mwanachama amefungua akaunti',
+        'member.login' => 'Mwanachama ameingia',
+        'member.profile_updated' => 'Mwanachama amebadilisha wasifu wake',
+        'member.password_changed' => 'Mwanachama amebadilisha nenosiri',
+        'member.password_reset' => 'Nenosiri la mwanachama limerudishwa',
+        'participant.registered' => 'Mwanachama amejiunga na tukio',
+        'participant.added' => 'Mshiriki ameongezwa na msimamizi',
         'participant.self_updated' => 'Mshiriki amehariri taarifa zake',
         'participant.updated' => 'Taarifa za mshiriki zimebadilishwa',
         'participant.document_replaced' => 'Kitambulisho kimebadilishwa',
         'participant.document_viewed' => 'Kitambulisho kimetazamwa',
-        'participant.edit_link_regenerated' => 'Kiungo cha kuhariri kimetengenezwa upya',
-        'participant.edit_link_revoked' => 'Viungo vya kuhariri vimesitishwa',
         'payment.recorded' => 'Mchango umerekodiwa',
         'payment.reversed' => 'Mchango umebatilishwa',
         'payment.corrected' => 'Mchango umesahihishwa',
+        'expense.recorded' => 'Matumizi yamerekodiwa',
+        'expense.reversed' => 'Matumizi yamebatilishwa',
         'settings.updated' => 'Mipangilio imebadilishwa',
-        'settings.participant_password_changed' => 'Nenosiri la washiriki limebadilishwa',
         'export.excel' => 'Ripoti ya Excel imepakuliwa',
         'export.csv' => 'Ripoti ya CSV imepakuliwa',
         'export.pdf' => 'Ripoti ya PDF imepakuliwa',
@@ -58,6 +66,22 @@ class ActivityLog extends Model
     public function admin(): BelongsTo
     {
         return $this->belongsTo(Admin::class);
+    }
+
+    /**
+     * @return BelongsTo<Member, $this>
+     */
+    public function member(): BelongsTo
+    {
+        return $this->belongsTo(Member::class);
+    }
+
+    /**
+     * Who performed the action, for display.
+     */
+    public function actorName(): string
+    {
+        return $this->admin?->name ?? $this->member?->full_name ?? 'Mfumo';
     }
 
     /**

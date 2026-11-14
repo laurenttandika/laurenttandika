@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Enums\ContributionStatus;
+use App\Models\Event;
 use App\Models\Participant;
 use App\Support\ContributionSummary;
 use App\Support\ContributionTotals;
@@ -11,51 +11,58 @@ use Illuminate\Database\Eloquent\Builder;
 class ContributionStatistics
 {
     /**
-     * Aggregate contribution figures for the given participant query.
+     * Aggregate contribution figures for an event, optionally restricted
+     * to a subset of its participants.
      *
-     * @param  Builder<Participant>|null  $query
+     * @param  Builder<Participant>|null  $participants
      */
-    public function totals(?Builder $query = null): ContributionTotals
+    public function totals(Event $event, ?Builder $participants = null): ContributionTotals
     {
-        $query ??= Participant::query();
+        $participants ??= $event->participants()->getQuery();
 
-        $rows = $query->clone()
-            ->select('participants.id')
-            ->withContributionTotals()
+        $rows = $participants->clone()
+            ->select(['participants.id', 'participants.expected_amount'])
+            ->withPaidAmount()
             ->toBase()
             ->get();
 
-        $totals = [
-            'participants' => 0,
-            'required' => 0,
-            'received' => 0,
-            'outstanding' => 0,
-            'credit' => 0,
-            ContributionStatus::Completed->value => 0,
-            ContributionStatus::Partial->value => 0,
-            ContributionStatus::Unpaid->value => 0,
-        ];
+        $count = $expected = $received = $outstanding = $credit = $completed = $partial = $unpaid = $overdue = 0;
+        $pastDeadline = $event->isPastContributionDeadline();
 
         foreach ($rows as $row) {
-            $summary = new ContributionSummary((int) $row->required_amount, (int) $row->paid_amount);
+            $summary = new ContributionSummary(
+                $row->expected_amount === null ? null : (int) $row->expected_amount,
+                (int) $row->paid_amount,
+                $pastDeadline,
+            );
 
-            $totals['participants']++;
-            $totals['required'] += $summary->requiredAmount;
-            $totals['received'] += $summary->paidAmount;
-            $totals['outstanding'] += $summary->balance();
-            $totals['credit'] += $summary->credit();
-            $totals[$summary->status()->value]++;
+            $count++;
+            $expected += $summary->expectedAmount ?? 0;
+            $received += $summary->paidAmount;
+            $outstanding += $summary->balance();
+            $credit += $summary->credit();
+
+            match ($summary->status()?->value) {
+                'amekamilisha' => $completed++,
+                'sehemu' => $partial++,
+                'bado' => $unpaid++,
+                'amechelewa' => $overdue++,
+                default => null,
+            };
         }
 
         return new ContributionTotals(
-            participants: $totals['participants'],
-            requiredTotal: $totals['required'],
-            receivedTotal: $totals['received'],
-            outstandingTotal: $totals['outstanding'],
-            creditTotal: $totals['credit'],
-            completedCount: $totals[ContributionStatus::Completed->value],
-            partialCount: $totals[ContributionStatus::Partial->value],
-            unpaidCount: $totals[ContributionStatus::Unpaid->value],
+            participants: $count,
+            expectedTotal: $expected,
+            receivedTotal: $received,
+            outstandingTotal: $outstanding,
+            creditTotal: $credit,
+            completedCount: $completed,
+            partialCount: $partial,
+            unpaidCount: $unpaid,
+            overdueCount: $overdue,
+            expensesTotal: (int) $event->expenses()->valid()->sum('amount'),
+            targetAmount: $event->target_amount,
         );
     }
 }

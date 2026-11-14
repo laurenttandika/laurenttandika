@@ -6,10 +6,9 @@ use App\Exports\ContributionReport;
 use App\Exports\ParticipantsExport;
 use App\Exports\PaymentsExport;
 use App\Http\Controllers\Controller;
-use App\Models\Participant;
+use App\Models\Event;
 use App\Services\ActivityLogger;
 use App\Services\ContributionStatistics;
-use App\Services\Settings;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
@@ -18,7 +17,7 @@ use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * Administrator-only reports. Identification documents are never included.
+ * Administrator-only reports per event. Identification documents are never included.
  */
 class ExportController extends Controller
 {
@@ -26,68 +25,69 @@ class ExportController extends Controller
 
     public function __construct(private ContributionReport $report, private ActivityLogger $activity) {}
 
-    public function excel(ContributionStatistics $statistics): BinaryFileResponse
+    public function excel(Event $event, ContributionStatistics $statistics): BinaryFileResponse
     {
-        Gate::authorize('export', Participant::class);
+        Gate::authorize('export', $event);
 
-        $this->activity->log('export.excel');
+        $this->activity->log('export.excel', $event);
 
         return Excel::download(
-            new ParticipantsExport($this->report->rows(), $statistics->totals()),
-            $this->filename('xlsx'),
+            new ParticipantsExport($event, $this->report->rows($event), $statistics->totals($event), $this->report->expenses($event)),
+            $this->filename($event, 'xlsx'),
             ExcelWriter::XLSX,
             self::NO_CACHE,
         );
     }
 
-    public function csv(): BinaryFileResponse
+    public function csv(Event $event): BinaryFileResponse
     {
-        Gate::authorize('export', Participant::class);
+        Gate::authorize('export', $event);
 
-        $this->activity->log('export.csv');
+        $this->activity->log('export.csv', $event);
 
         return Excel::download(
-            ParticipantsExport::csv($this->report->rows()),
-            $this->filename('csv'),
+            ParticipantsExport::csv($event, $this->report->rows($event)),
+            $this->filename($event, 'csv'),
             ExcelWriter::CSV,
             ['Content-Type' => 'text/csv; charset=UTF-8', ...self::NO_CACHE],
         );
     }
 
-    public function pdf(ContributionStatistics $statistics, Settings $settings): Response
+    public function pdf(Event $event, ContributionStatistics $statistics): Response
     {
-        Gate::authorize('export', Participant::class);
+        Gate::authorize('export', $event);
 
-        $this->activity->log('export.pdf');
+        $this->activity->log('export.pdf', $event);
 
         return Pdf::loadView('admin.reports.pdf', [
-            'rows' => $this->report->rows(),
-            'totals' => $statistics->totals(),
-            'appName' => $settings->appName(),
+            'event' => $event,
+            'rows' => $this->report->rows($event),
+            'expenses' => $this->report->expenses($event),
+            'totals' => $statistics->totals($event),
             'generatedAt' => now(),
         ])
             ->setPaper('a4', 'landscape')
             ->setOption(['isFontSubsettingEnabled' => true, 'isRemoteEnabled' => false])
-            ->download($this->filename('pdf'))
+            ->download($this->filename($event, 'pdf'))
             ->withHeaders(self::NO_CACHE);
     }
 
-    public function payments(): BinaryFileResponse
+    public function payments(Event $event): BinaryFileResponse
     {
-        Gate::authorize('export', Participant::class);
+        Gate::authorize('export', $event);
 
-        $this->activity->log('export.payments');
+        $this->activity->log('export.payments', $event);
 
         return Excel::download(
-            new PaymentsExport,
-            'uwaka-historia-ya-malipo-'.now()->format('Y-m-d-His').'.xlsx',
+            new PaymentsExport($event),
+            'uwaka-'.$event->slug.'-malipo-'.now()->format('Y-m-d-His').'.xlsx',
             ExcelWriter::XLSX,
             self::NO_CACHE,
         );
     }
 
-    private function filename(string $extension): string
+    private function filename(Event $event, string $extension): string
     {
-        return 'uwaka-taarifa-ya-michango-'.now()->format('Y-m-d-His').'.'.$extension;
+        return 'uwaka-'.$event->slug.'-michango-'.now()->format('Y-m-d-His').'.'.$extension;
     }
 }

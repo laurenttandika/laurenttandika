@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Models\Event;
 use App\Support\SpreadsheetSafe;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromArray;
@@ -22,24 +23,25 @@ class ParticipantsSheet implements FromArray, ShouldAutoSize, WithColumnFormatti
     /**
      * @param  Collection<int, array<string, mixed>>  $rows
      */
-    public function __construct(private Collection $rows, private bool $forCsv = false) {}
+    public function __construct(private Event $event, private Collection $rows, private bool $forCsv = false) {}
+
+    private function hasObligation(): bool
+    {
+        return $this->event->contribution_mode->hasObligation();
+    }
 
     /**
-     * @return list<list<int|string>>
+     * @return list<list<int|string|null>>
      */
     public function array(): array
     {
-        return $this->rows->map(fn (array $row) => [
-            $row['reference'],
-            $this->text($row['name']),
-            $this->text($row['phone']),
-            $row['registered_at'],
-            $row['required'],
-            $row['paid'],
-            $row['balance'],
-            $row['credit'],
-            $row['status'],
-        ])->values()->all();
+        return $this->rows->map(function (array $row) {
+            $base = [$row['reference'], $this->text($row['name']), $this->text($row['phone']), $row['registered_at']];
+
+            return $this->hasObligation()
+                ? [...$base, $row['expected'], $row['paid'], $row['balance'], $row['credit'], $row['status']]
+                : [...$base, $row['paid']];
+        })->values()->all();
     }
 
     /**
@@ -47,17 +49,11 @@ class ParticipantsSheet implements FromArray, ShouldAutoSize, WithColumnFormatti
      */
     public function headings(): array
     {
-        return [
-            'Namba ya Usajili',
-            'Jina Kamili',
-            'Namba ya Simu',
-            'Tarehe ya Usajili',
-            'Kiasi Kinachotakiwa (TZS)',
-            'Jumla Iliyolipwa (TZS)',
-            'Salio (TZS)',
-            'Ziada (TZS)',
-            'Hali ya Mchango',
-        ];
+        $base = ['Namba ya Usajili', 'Jina', 'Simu', 'Tarehe'];
+
+        return $this->hasObligation()
+            ? [...$base, $this->event->contribution_mode->expectedLabel().' (TZS)', 'Kilicholipwa (TZS)', 'Salio (TZS)', 'Ziada (TZS)', 'Hali']
+            : [...$base, 'Mchango (TZS)'];
     }
 
     public function title(): string
@@ -74,12 +70,9 @@ class ParticipantsSheet implements FromArray, ShouldAutoSize, WithColumnFormatti
             return [];
         }
 
-        return [
-            'E' => '#,##0',
-            'F' => '#,##0',
-            'G' => '#,##0',
-            'H' => '#,##0',
-        ];
+        return $this->hasObligation()
+            ? ['E' => '#,##0', 'F' => '#,##0', 'G' => '#,##0', 'H' => '#,##0']
+            : ['E' => '#,##0'];
     }
 
     /**
@@ -97,10 +90,7 @@ class ParticipantsSheet implements FromArray, ShouldAutoSize, WithColumnFormatti
      */
     public function getCsvSettings(): array
     {
-        return [
-            'use_bom' => true,
-            'output_encoding' => 'UTF-8',
-        ];
+        return ['use_bom' => true, 'output_encoding' => 'UTF-8'];
     }
 
     private function text(string $value): string

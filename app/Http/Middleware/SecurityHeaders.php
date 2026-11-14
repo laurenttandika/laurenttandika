@@ -26,13 +26,9 @@ class SecurityHeaders
             $headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
-        if ($request->is('admin', 'admin/*', 'jisajili', 'jisajili/*', 'usajili/*')) {
+        if ($request->is('admin', 'admin/*', 'akaunti', 'akaunti/*', 'ingia', 'fungua-akaunti', 'matukio/*/jisajili')) {
             $headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
             $headers->set('Pragma', 'no-cache');
-        }
-
-        if ($request->is('usajili/*', 'jisajili/mafanikio/*')) {
-            $headers->set('Referrer-Policy', 'no-referrer');
         }
 
         return $response;

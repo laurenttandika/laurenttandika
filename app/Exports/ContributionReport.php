@@ -2,40 +2,49 @@
 
 namespace App\Exports;
 
+use App\Models\Event;
+use App\Models\Expense;
 use App\Models\Participant;
 use App\Support\PhoneNumber;
 use Illuminate\Support\Collection;
 
 /**
- * Builds participant contribution rows shared by the Excel, CSV and PDF
- * reports. Rows never contain identification documents or edit links.
+ * Rows shared by the Excel, CSV and PDF reports. Never includes ID documents or edit links.
  */
 class ContributionReport
 {
     /**
-     * @return Collection<int, array{reference: string, name: string, phone: string, registered_at: string, required: int, paid: int, balance: int, credit: int, status: string}>
+     * @return Collection<int, array{reference: string, name: string, phone: string, registered_at: string, expected: ?int, paid: int, balance: int, credit: int, status: string}>
      */
-    public function rows(): Collection
+    public function rows(Event $event): Collection
     {
-        return Participant::query()
-            ->select(['participants.id', 'registration_reference', 'full_name', 'phone_number', 'registered_at'])
-            ->withContributionTotals()
-            ->orderBy('full_name')
+        return $event->participants()
+            ->withPaidAmount()
+            ->with('member:id,full_name,phone_number')
+            ->orderByMemberName()
             ->get()
             ->map(function (Participant $participant) {
                 $summary = $participant->contributionSummary();
 
                 return [
                     'reference' => $participant->registration_reference,
-                    'name' => $participant->full_name,
-                    'phone' => PhoneNumber::display($participant->phone_number),
-                    'registered_at' => $participant->registered_at->format('d/m/Y H:i'),
-                    'required' => $summary->requiredAmount,
+                    'name' => $participant->member->full_name,
+                    'phone' => PhoneNumber::display($participant->member->phone_number),
+                    'registered_at' => $participant->registered_at->format('d/m/Y'),
+                    'expected' => $summary->expectedAmount,
                     'paid' => $summary->paidAmount,
                     'balance' => $summary->balance(),
                     'credit' => $summary->credit(),
-                    'status' => $summary->status()->label(),
+                    'status' => $summary->status()?->label() ?? '',
                 ];
             });
+    }
+
+    /**
+     * @return Collection<int, Expense>
+     */
+    public function expenses(Event $event): Collection
+    {
+        return $event->expenses()->valid()->with('recorder:id,name')->orderBy('spent_on')->orderBy('id')->get();
     }
 }

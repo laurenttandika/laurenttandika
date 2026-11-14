@@ -3,6 +3,9 @@
 namespace App\Providers;
 
 use App\Models\Admin;
+use App\Models\Event;
+use App\Models\Expense;
+use App\Models\Member;
 use App\Models\Participant;
 use App\Models\Payment;
 use App\Models\Setting;
@@ -40,6 +43,9 @@ class AppServiceProvider extends ServiceProvider
 
         Relation::enforceMorphMap([
             'admin' => Admin::class,
+            'event' => Event::class,
+            'expense' => Expense::class,
+            'member' => Member::class,
             'participant' => Participant::class,
             'payment' => Payment::class,
             'setting' => Setting::class,
@@ -72,14 +78,13 @@ class AppServiceProvider extends ServiceProvider
 
     private function configureRateLimiting(): void
     {
-        RateLimiter::for('participant-access', fn (Request $request) => [
-            Limit::perMinute(5)->by('participant-access:'.$request->ip()),
-            Limit::perHour(30)->by('participant-access-hourly:'.$request->ip()),
+        RateLimiter::for('member-login', fn (Request $request) => [
+            Limit::perMinute(5)->by('member-login:'.preg_replace('/\D/', '', $request->string('phone_number')->toString()).'|'.$request->ip()),
+            Limit::perMinute(20)->by('member-login-ip:'.$request->ip()),
+            Limit::perHour(60)->by('member-login-hourly:'.$request->ip()),
         ]);
 
-        RateLimiter::for('participant-edit', fn (Request $request) => Limit::perMinute(20)->by('participant-edit:'.$request->ip()));
-
-        RateLimiter::for('registration', fn (Request $request) => Limit::perMinute(10)->by('registration:'.$request->ip()));
+        RateLimiter::for('member-signup', fn (Request $request) => Limit::perHour(10)->by('member-signup:'.$request->ip()));
 
         RateLimiter::for('admin-login', fn (Request $request) => [
             Limit::perMinute(5)->by('admin-login:'.Str::transliterate(Str::lower($request->string('email')->toString())).'|'.$request->ip()),

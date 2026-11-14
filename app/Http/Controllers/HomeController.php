@@ -2,17 +2,24 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\Settings;
+use App\Models\Event;
+use App\Services\ContributionStatistics;
 use Illuminate\View\View;
 
 class HomeController extends Controller
 {
-    public function __invoke(Settings $settings): View
+    public function __invoke(ContributionStatistics $statistics): View
     {
+        $events = Event::query()
+            ->published()
+            ->orderByDesc('registration_open')
+            ->orderByDesc('event_date')
+            ->latest('id')
+            ->get();
+
         return view('home', [
-            'registrationOpen' => $settings->registrationOpen(),
-            'tripDate' => $settings->tripDate(),
-            'contributionAmount' => $settings->contributionAmount(),
+            'events' => $events,
+            'totals' => $events->mapWithKeys(fn (Event $event) => [$event->id => $statistics->totals($event)]),
         ]);
     }
 }

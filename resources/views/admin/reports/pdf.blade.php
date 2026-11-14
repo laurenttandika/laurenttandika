@@ -3,7 +3,7 @@
 <html lang="sw">
 <head>
     <meta charset="utf-8">
-    <title>UWAKA SAFARI MOROGORO — TAARIFA YA MICHANGO</title>
+    <title>{{ $event->name }} — Taarifa ya Michango</title>
     <style>
         @page { margin: 28px 32px 40px; }
         body { font-family: DejaVu Sans, sans-serif; font-size: 10px; color: #292524; }
@@ -15,7 +15,7 @@
         .subtitle { font-size: 10px; color: #78716c; font-style: italic; margin: 3px 0 0; }
         .meta { font-size: 9px; color: #57534e; margin-top: 6px; }
         table.summary { width: 100%; border-collapse: separate; border-spacing: 6px 0; margin-bottom: 14px; }
-        table.summary td { background: #FFFDF7; border: 1px solid #e7e5e4; padding: 8px; width: 25%; }
+        table.summary td { background: #FFFDF7; border: 1px solid #e7e5e4; padding: 8px; }
         .label { font-size: 8px; color: #78716c; text-transform: uppercase; }
         .value { font-size: 13px; font-weight: bold; color: #722F37; margin-top: 2px; }
         table.data { width: 100%; border-collapse: collapse; }
@@ -26,47 +26,59 @@
         .status-amekamilisha { color: #047857; font-weight: bold; }
         .status-sehemu { color: #b45309; font-weight: bold; }
         .status-bado { color: #57534e; }
+        .status-amechelewa { color: #b91c1c; font-weight: bold; }
         .footer { position: fixed; bottom: -22px; left: 0; right: 0; text-align: center; font-size: 8px; color: #a8a29e; }
     </style>
 </head>
 <body>
-    <div class="footer">Tumsifu Yesu Kristo — {{ $appName }} · Taarifa hii ni ya siri kwa viongozi wa safari.</div>
+    @php($hasObligation = $event->contribution_mode->hasObligation())
+    <div class="footer">Tumsifu Yesu Kristo — UWAKA · Taarifa hii ni ya siri kwa viongozi.</div>
 
     <div class="header">
         <div class="cross"><div class="v"></div><div class="h"></div></div>
-        <p class="title">UWAKA SAFARI MOROGORO — TAARIFA YA MICHANGO</p>
-        <p class="subtitle">Safari ya Uinjilishaji kwa Njia ya Uimbaji</p>
+        <p class="title">UWAKA — {{ mb_strtoupper($event->name) }}</p>
+        <p class="subtitle">Taarifa ya Michango · {{ $event->contribution_mode->label() }}</p>
         <p class="meta">Tarehe ya ripoti: {{ $generatedAt->format('d/m/Y H:i') }}</p>
     </div>
 
     <table class="summary">
         <tr>
-            <td><div class="label">Idadi ya Washiriki</div><div class="value">{{ number_format($totals->participants) }}</div></td>
-            <td><div class="label">Jumla Inayotakiwa</div><div class="value">{{ Money::tzs($totals->requiredTotal) }}</div></td>
-            <td><div class="label">Jumla Iliyopokelewa</div><div class="value">{{ Money::tzs($totals->receivedTotal) }}</div></td>
-            <td><div class="label">Salio</div><div class="value">{{ Money::tzs($totals->outstandingTotal) }}</div></td>
+            <td><div class="label">Washiriki</div><div class="value">{{ number_format($totals->participants) }}</div></td>
+            @if ($hasObligation)
+                <td><div class="label">{{ $event->contribution_mode->expectedLabel() }}</div><div class="value">{{ Money::tzs($totals->expectedTotal) }}</div></td>
+            @endif
+            <td><div class="label">Imepokelewa</div><div class="value">{{ Money::tzs($totals->receivedTotal) }}</div></td>
+            @if ($hasObligation)
+                <td><div class="label">Salio</div><div class="value">{{ Money::tzs($totals->outstandingTotal) }}</div></td>
+            @endif
+            <td><div class="label">Matumizi</div><div class="value">{{ Money::tzs($totals->expensesTotal) }}</div></td>
+            <td><div class="label">Iliyobaki</div><div class="value">{{ Money::tzs($totals->remaining()) }}</div></td>
         </tr>
     </table>
 
-    <p style="margin: 0 0 8px; font-size: 9px; color: #57534e;">
-        Wamekamilisha: <strong>{{ $totals->completedCount }}</strong> &nbsp;·&nbsp;
-        Sehemu: <strong>{{ $totals->partialCount }}</strong> &nbsp;·&nbsp;
-        Bado: <strong>{{ $totals->unpaidCount }}</strong>
-        @if ($totals->creditTotal > 0) &nbsp;·&nbsp; Ziada: <strong>{{ Money::tzs($totals->creditTotal) }}</strong> @endif
-    </p>
+    @if ($hasObligation)
+        <p style="margin: 0 0 8px; font-size: 9px; color: #57534e;">
+            Wamekamilisha: <strong>{{ $totals->completedCount }}</strong> &nbsp;·&nbsp;
+            Sehemu: <strong>{{ $totals->partialCount }}</strong> &nbsp;·&nbsp;
+            Bado: <strong>{{ $totals->unpaidCount }}</strong>
+            @if ($totals->overdueCount > 0) &nbsp;·&nbsp; Wamechelewa: <strong>{{ $totals->overdueCount }}</strong>@endif
+            @if ($event->contribution_deadline) &nbsp;·&nbsp; Mwisho wa michango: {{ $event->contribution_deadline->format('d/m/Y') }}@endif
+        </p>
+    @endif
 
     <table class="data">
         <thead>
             <tr>
                 <th>Na.</th>
-                <th>Namba ya Usajili</th>
-                <th>Jina Kamili</th>
-                <th>Namba ya Simu</th>
-                <th>Tarehe ya Usajili</th>
-                <th class="right">Kinachotakiwa</th>
+                <th>Namba</th>
+                <th>Jina</th>
+                <th>Simu</th>
+                @if ($hasObligation)<th class="right">{{ $event->contribution_mode->expectedLabel() }}</th>@endif
                 <th class="right">Kilicholipwa</th>
-                <th class="right">Salio</th>
-                <th>Hali</th>
+                @if ($hasObligation)
+                    <th class="right">Salio</th>
+                    <th>Hali</th>
+                @endif
             </tr>
         </thead>
         <tbody>
@@ -76,16 +88,37 @@
                     <td>{{ $row['reference'] }}</td>
                     <td>{{ $row['name'] }}</td>
                     <td>{{ $row['phone'] }}</td>
-                    <td>{{ $row['registered_at'] }}</td>
-                    <td class="right">{{ number_format($row['required']) }}</td>
+                    @if ($hasObligation)<td class="right">{{ number_format($row['expected']) }}</td>@endif
                     <td class="right">{{ number_format($row['paid']) }}</td>
-                    <td class="right">{{ number_format($row['balance']) }}@if ($row['credit'] > 0) (+{{ number_format($row['credit']) }})@endif</td>
-                    <td class="status-{{ \Illuminate\Support\Str::lower($row['status']) }}">{{ $row['status'] }}</td>
+                    @if ($hasObligation)
+                        <td class="right">{{ number_format($row['balance']) }}@if ($row['credit'] > 0) (+{{ number_format($row['credit']) }})@endif</td>
+                        <td class="status-{{ \Illuminate\Support\Str::lower($row['status']) }}">{{ $row['status'] }}</td>
+                    @endif
                 </tr>
             @empty
-                <tr><td colspan="9" style="text-align:center; padding: 16px;">Hakuna washiriki waliosajiliwa.</td></tr>
+                <tr><td colspan="8" style="text-align:center; padding: 16px;">Hakuna washiriki.</td></tr>
             @endforelse
         </tbody>
     </table>
+
+    @if ($expenses->isNotEmpty())
+        <p style="margin: 16px 0 6px; font-size: 12px; font-weight: bold; color: #722F37;">Matumizi</p>
+        <table class="data">
+            <thead>
+                <tr><th>Tarehe</th><th>Maelezo</th><th>Kumbukumbu</th><th class="right">Kiasi</th></tr>
+            </thead>
+            <tbody>
+                @foreach ($expenses as $expense)
+                    <tr>
+                        <td>{{ $expense->spent_on->format('d/m/Y') }}</td>
+                        <td>{{ $expense->description }}</td>
+                        <td>{{ $expense->reference }}</td>
+                        <td class="right">{{ number_format($expense->amount) }}</td>
+                    </tr>
+                @endforeach
+                <tr><td colspan="3"><strong>Jumla</strong></td><td class="right"><strong>{{ number_format($totals->expensesTotal) }}</strong></td></tr>
+            </tbody>
+        </table>
+    @endif
 </body>
 </html>

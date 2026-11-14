@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Models\Event;
 use App\Models\Payment;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -17,20 +18,23 @@ class PaymentsExport implements FromArray, ShouldAutoSize, WithColumnFormatting,
 {
     use TextSafeValueBinder;
 
+    public function __construct(private Event $event) {}
+
     /**
      * @return list<list<int|string|null>>
      */
     public function array(): array
     {
         return Payment::query()
-            ->with(['participant:id,registration_reference,full_name', 'recorder:id,name', 'reverser:id,name'])
+            ->whereHas('participant', fn ($query) => $query->where('event_id', $this->event->id))
+            ->with(['participant:id,member_id,registration_reference', 'participant.member:id,full_name', 'recorder:id,name', 'reverser:id,name'])
             ->orderBy('payment_date')
             ->orderBy('id')
             ->get()
             ->map(fn (Payment $payment) => [
                 $payment->payment_date->format('d/m/Y'),
                 $payment->participant->registration_reference,
-                $payment->participant->full_name,
+                $payment->participant->member->full_name,
                 $payment->amount,
                 $payment->payment_method->label(),
                 $payment->payment_reference,

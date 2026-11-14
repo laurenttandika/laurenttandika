@@ -15,7 +15,7 @@ class UpdateParticipantRequest extends FormRequest
         /** @var Participant $participant */
         $participant = $this->route('participant');
 
-        if ($this->hasFile('document') && ! $this->user()->can('replaceDocument', $participant)) {
+        if ($participant->event->requires_id && $this->hasFile('document') && $participant->identityDocument()->exists() && ! $this->user()->can('replaceDocument', $participant)) {
             return false;
         }
 
@@ -25,10 +25,6 @@ class UpdateParticipantRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->prepareParticipantDetails();
-
-        if (is_string($this->input('required_amount'))) {
-            $this->merge(['required_amount' => str_replace([',', ' '], '', $this->input('required_amount'))]);
-        }
     }
 
     /**
@@ -38,11 +34,14 @@ class UpdateParticipantRequest extends FormRequest
     {
         /** @var Participant $participant */
         $participant = $this->route('participant');
+        $hasObligation = $participant->event->contribution_mode->hasObligation();
 
         return [
-            ...$this->participantDetailsRules(documentRequired: false, ignoreParticipantId: $participant->id),
+            'full_name' => $this->nameRules(),
+            'phone_number' => $this->phoneRules(required: false, ignoreMemberId: $participant->member_id),
+            'expected_amount' => $hasObligation ? ['required', 'integer', 'min:0', 'max:100000000'] : ['exclude'],
             'public_display_consent' => ['nullable', 'boolean'],
-            'required_amount' => ['required', 'integer', 'min:0', 'max:100000000'],
+            'document' => $participant->event->requires_id ? $this->documentRules(required: false) : ['exclude'],
         ];
     }
 }

@@ -72,6 +72,8 @@ return [
         'app_name' => 'jina la mfumo',
         'trip_date' => 'tarehe ya safari',
         'retention_deadline' => 'tarehe ya mwisho ya uhifadhi',
+        'registration_deadline' => 'mwisho wa usajili',
+        'contribution_deadline' => 'mwisho wa michango',
         'privacy_notice' => 'taarifa ya faragha',
         'privacy_consent' => 'ridhaa ya faragha',
         'uuid' => 'kitambulisho cha fomu',

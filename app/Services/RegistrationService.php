@@ -2,58 +2,103 @@
 
 namespace App\Services;
 
+use App\Enums\ContributionMode;
+use App\Models\Admin;
+use App\Models\Event;
+use App\Models\Member;
 use App\Models\Participant;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class RegistrationService
 {
     private const REFERENCE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
     public function __construct(
-        private Settings $settings,
-        private EditTokens $editTokens,
         private IdentityDocuments $documents,
         private ActivityLogger $activity,
     ) {}
 
     /**
-     * Register a participant and return the participant with the raw edit token.
+     * Add a member to an event. An existing member is reused when given
+     * explicitly or when the phone number matches.
      *
-     * @param  array{full_name: string, phone_number: string, public_display_consent: bool}  $data
-     * @return array{participant: Participant, token: string}
+     * @param  array{full_name?: ?string, phone_number?: ?string, member?: ?Member, expected_amount?: ?int, public_display_consent: bool}  $data
      */
-    public function register(array $data, UploadedFile $document): array
+    public function register(Event $event, array $data, ?UploadedFile $document = null, ?Admin $admin = null): Participant
     {
-        return DB::transaction(function () use ($data, $document) {
-            $participant = Participant::query()->create([
+        return DB::transaction(function () use ($event, $data, $document, $admin) {
+            $member = $this->resolveMember($data);
+
+            if ($event->participants()->where('member_id', $member->id)->exists()) {
+                throw ValidationException::withMessages([
+                    isset($data['member']) ? 'member_id' : 'phone_number' => 'Mtu huyu tayari yupo kwenye tukio hili.',
+                ]);
+            }
+
+            $participant = new Participant([
                 'registration_reference' => $this->newReference(),
-                'full_name' => $data['full_name'],
-                'phone_number' => $data['phone_number'],
+                'expected_amount' => $this->expectedAmount($event, $data['expected_amount'] ?? null),
                 'public_display_consent' => $data['public_display_consent'],
                 'consent_recorded_at' => now(),
                 'registered_at' => now(),
             ]);
+            $participant->event()->associate($event);
+            $participant->member()->associate($member);
+            $participant->registered_by = $admin?->id;
+            $participant->save();
 
-            $participant->contribution()->create([
-                'required_amount' => $this->settings->contributionAmount(),
-            ]);
+            if ($document !== null) {
+                $this->documents->store($participant, $document);
+            }
 
-            $token = $this->editTokens->issue($participant);
-
-            $this->documents->store($participant, $document);
-
-            $this->activity->log('participant.registered', $participant, newValues: [
+            $this->activity->log($admin ? 'participant.added' : 'participant.registered', $participant, newValues: [
+                'event' => $event->name,
                 'registration_reference' => $participant->registration_reference,
-                'public_display_consent' => $participant->public_display_consent,
-            ]);
+                'expected_amount' => $participant->expected_amount,
+            ], admin: $admin, member: $admin ? null : $member);
 
-            return ['participant' => $participant, 'token' => $token];
+            return $participant;
         });
     }
 
     /**
-     * A short, non-sequential, human-friendly reference such as UWK-7K3QHD.
+     * Fixed events always use the event amount unless an administrator
+     * overrides it; pledges use the participant's ahadi; voluntary has none.
+     */
+    private function expectedAmount(Event $event, ?int $given): ?int
+    {
+        return match ($event->contribution_mode) {
+            ContributionMode::Fixed => $given ?? (int) $event->default_amount,
+            ContributionMode::Pledge => $given,
+            ContributionMode::Voluntary => null,
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function resolveMember(array $data): Member
+    {
+        if (($data['member'] ?? null) instanceof Member) {
+            return $data['member'];
+        }
+
+        $phone = $data['phone_number'] ?? null;
+
+        if ($phone !== null && $existing = Member::query()->where('phone_number', $phone)->first()) {
+            return $existing;
+        }
+
+        return Member::query()->create([
+            'full_name' => $data['full_name'],
+            'phone_number' => $phone,
+        ]);
+    }
+
+    /**
+     * A short, non-sequential reference such as UWK-7K3QHD.
      */
     public function newReference(): string
     {

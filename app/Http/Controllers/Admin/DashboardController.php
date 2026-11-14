@@ -3,28 +3,24 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\ActivityLog;
-use App\Models\IdentityDocument;
-use App\Models\Participant;
+use App\Models\Event;
+use App\Models\Member;
 use App\Services\ContributionStatistics;
-use App\Services\Settings;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function __invoke(ContributionStatistics $statistics, Settings $settings): View
+    public function __invoke(ContributionStatistics $statistics): View
     {
+        Gate::authorize('viewAny', Event::class);
+
+        $events = Event::query()->orderByDesc('is_published')->latest('id')->get();
+
         return view('admin.dashboard', [
-            'totals' => $statistics->totals(),
-            'documentCount' => IdentityDocument::query()->count(),
-            'registrationOpen' => $settings->registrationOpen(),
-            'hasParticipantPassword' => $settings->hasParticipantPassword(),
-            'recentParticipants' => Participant::query()
-                ->withContributionTotals()
-                ->latest('registered_at')
-                ->limit(5)
-                ->get(),
-            'recentActivity' => ActivityLog::query()->with('admin')->latest('id')->limit(8)->get(),
+            'events' => $events,
+            'totals' => $events->mapWithKeys(fn (Event $event) => [$event->id => $statistics->totals($event)]),
+            'memberCount' => Member::query()->count(),
         ]);
     }
 }

@@ -4,20 +4,25 @@ namespace App\Models;
 
 use App\Enums\ContributionStatus;
 use App\Support\ContributionSummary;
-use App\Support\PhoneNumber;
 use Database\Factories\ParticipantFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\RouteKey;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
-#[Fillable(['registration_reference', 'full_name', 'phone_number', 'public_display_consent', 'consent_recorded_at', 'registered_at'])]
+/**
+ * A member's participation in one event, with their expected amount
+ * (fixed amount or ahadi; null for voluntary events).
+ */
+#[Fillable(['registration_reference', 'expected_amount', 'public_display_consent', 'consent_recorded_at', 'registered_at'])]
 #[RouteKey('uuid')]
 class Participant extends Model
 {
@@ -28,11 +33,6 @@ class Participant extends Model
      * SQL expression for the sum of valid (non-reversed) payments.
      */
     public const PAID_AMOUNT_SQL = '(select coalesce(sum(payments.amount), 0) from payments where payments.participant_id = participants.id and payments.reversed_at is null)';
-
-    /**
-     * SQL expression for the participant's contribution obligation.
-     */
-    public const REQUIRED_AMOUNT_SQL = '(select coalesce(max(contributions.required_amount), 0) from contributions where contributions.participant_id = participants.id)';
 
     /**
      * @return list<string>
@@ -48,10 +48,27 @@ class Participant extends Model
     protected function casts(): array
     {
         return [
+            'expected_amount' => 'integer',
             'public_display_consent' => 'boolean',
             'consent_recorded_at' => 'datetime',
             'registered_at' => 'datetime',
         ];
+    }
+
+    /**
+     * @return BelongsTo<Event, $this>
+     */
+    public function event(): BelongsTo
+    {
+        return $this->belongsTo(Event::class);
+    }
+
+    /**
+     * @return BelongsTo<Member, $this>
+     */
+    public function member(): BelongsTo
+    {
+        return $this->belongsTo(Member::class);
     }
 
     /**
@@ -63,27 +80,11 @@ class Participant extends Model
     }
 
     /**
-     * @return HasOne<Contribution, $this>
-     */
-    public function contribution(): HasOne
-    {
-        return $this->hasOne(Contribution::class);
-    }
-
-    /**
      * @return HasMany<Payment, $this>
      */
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
-    }
-
-    /**
-     * @return HasMany<ParticipantEditToken, $this>
-     */
-    public function editTokens(): HasMany
-    {
-        return $this->hasMany(ParticipantEditToken::class);
     }
 
     /**
@@ -95,41 +96,68 @@ class Participant extends Model
     }
 
     /**
-     * Add "required_amount" and "paid_amount" columns computed from the
-     * contribution obligation and valid payments.
+     * The member's name (read-only here; update the member instead).
+     *
+     * @return Attribute<string, never>
+     */
+    protected function fullName(): Attribute
+    {
+        return Attribute::get(fn () => (string) $this->member?->full_name);
+    }
+
+    /**
+     * Add a "paid_amount" column with the sum of valid payments.
      */
     #[Scope]
-    protected function withContributionTotals(Builder $query): void
+    protected function withPaidAmount(Builder $query): void
     {
         if ($query->getQuery()->columns === null) {
             $query->select('participants.*');
         }
 
-        $query->selectRaw(self::REQUIRED_AMOUNT_SQL.' as required_amount')
-            ->selectRaw(self::PAID_AMOUNT_SQL.' as paid_amount');
+        $query->selectRaw(self::PAID_AMOUNT_SQL.' as paid_amount');
     }
 
+    /**
+     * Filter by status. After the deadline everyone who still owes is
+     * overdue, so "partial" and "unpaid" no longer match anyone.
+     */
     #[Scope]
-    protected function whereContributionStatus(Builder $query, ContributionStatus $status): void
+    protected function whereContributionStatus(Builder $query, ContributionStatus $status, bool $pastDeadline = false): void
     {
         $paid = self::PAID_AMOUNT_SQL;
-        $required = self::REQUIRED_AMOUNT_SQL;
+
+        $query->whereNotNull('participants.expected_amount');
+
+        if ($status === ContributionStatus::Completed) {
+            $query->whereRaw("{$paid} >= participants.expected_amount");
+
+            return;
+        }
+
+        if ($pastDeadline) {
+            $status === ContributionStatus::Overdue
+                ? $query->whereRaw("{$paid} < participants.expected_amount")
+                : $query->whereRaw('1 = 0');
+
+            return;
+        }
 
         match ($status) {
-            ContributionStatus::Completed => $query->whereRaw("{$paid} >= {$required}"),
-            ContributionStatus::Partial => $query->whereRaw("{$paid} > 0 and {$paid} < {$required}"),
-            ContributionStatus::Unpaid => $query->whereRaw("{$paid} = 0 and {$paid} < {$required}"),
+            ContributionStatus::Partial => $query->whereRaw("{$paid} > 0 and {$paid} < participants.expected_amount"),
+            ContributionStatus::Unpaid => $query->whereRaw("{$paid} = 0 and {$paid} < participants.expected_amount"),
+            ContributionStatus::Overdue => $query->whereRaw('1 = 0'),
         };
     }
 
     #[Scope]
     protected function publiclyListed(Builder $query): void
     {
-        $query->where('public_display_consent', true);
+        $query->where('participants.public_display_consent', true);
     }
 
     /**
-     * Search by name and, optionally, by phone number or registration reference.
+     * Search by member name, and optionally phone number or reference.
      */
     #[Scope]
     protected function search(Builder $query, ?string $term, bool $includePrivateFields = false): void
@@ -140,46 +168,32 @@ class Participant extends Model
             return;
         }
 
-        $like = '%'.addcslashes($term, '%_\\').'%';
-
-        $query->where(function (Builder $query) use ($like, $term, $includePrivateFields) {
-            $query->whereRaw("full_name like ? escape '\\'", [$like]);
+        $query->where(function (Builder $query) use ($term, $includePrivateFields) {
+            $query->whereHas('member', fn (Builder $member) => $member->search($term, $includePrivateFields));
 
             if ($includePrivateFields) {
-                $query->orWhereRaw("registration_reference like ? escape '\\'", [strtoupper($like)]);
-
-                $phone = PhoneNumber::normalize($term);
-
-                if ($phone !== null) {
-                    $query->orWhere('phone_number', $phone);
-                } elseif (preg_match('/^\d{3,}$/', $term)) {
-                    $query->orWhere('phone_number', 'like', '%'.$term.'%');
-                }
+                $query->orWhereRaw("participants.registration_reference like ? escape '\\'", ['%'.strtoupper(addcslashes($term, '%_\\')).'%']);
             }
         });
     }
 
+    #[Scope]
+    protected function orderByMemberName(Builder $query): void
+    {
+        $query->orderBy(Member::query()->select('full_name')->whereColumn('members.id', 'participants.member_id'));
+    }
+
     /**
-     * The participant's contribution figures, using pre-computed totals when
-     * the query used withContributionTotals().
+     * Contribution figures, using the pre-computed paid amount when present.
      */
     public function contributionSummary(): ContributionSummary
     {
         $attributes = $this->getAttributes();
 
-        $required = array_key_exists('required_amount', $attributes)
-            ? $attributes['required_amount']
-            : $this->loadMissing('contribution')->contribution?->required_amount;
-
         $paid = array_key_exists('paid_amount', $attributes)
             ? $attributes['paid_amount']
             : $this->loadMissing('payments')->payments->whereNull('reversed_at')->sum('amount');
 
-        return new ContributionSummary((int) $required, (int) $paid);
-    }
-
-    public function displayPhoneNumber(): string
-    {
-        return PhoneNumber::display($this->phone_number);
+        return new ContributionSummary($this->expected_amount, (int) $paid, (bool) $this->event?->isPastContributionDeadline());
     }
 }

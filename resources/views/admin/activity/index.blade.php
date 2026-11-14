@@ -21,9 +21,13 @@
                         <p class="text-xs text-stone-500">{{ $log->created_at->format('d/m/Y H:i:s') }}</p>
                     </div>
                     <p class="text-xs text-stone-500">
-                        {{ $log->admin?->name ?? 'Mshiriki / Mfumo' }}
+                        {{ $log->actorName() }}
                         @if ($log->subject instanceof \App\Models\Participant)
                             · <a href="{{ route('admin.participants.show', $log->subject) }}" class="text-burgundy-700 hover:underline">{{ $log->subject->full_name }}</a>
+                        @elseif ($log->subject instanceof \App\Models\Event)
+                            · <a href="{{ route('admin.events.show', $log->subject) }}" class="text-burgundy-700 hover:underline">{{ $log->subject->name }}</a>
+                        @elseif ($log->subject instanceof \App\Models\Member)
+                            · <a href="{{ route('admin.members.show', $log->subject) }}" class="text-burgundy-700 hover:underline">{{ $log->subject->full_name }}</a>
                         @elseif ($log->subject instanceof \App\Models\Admin)
                             · {{ $log->subject->name }}
                         @endif

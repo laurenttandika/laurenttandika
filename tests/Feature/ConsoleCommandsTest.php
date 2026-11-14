@@ -4,7 +4,6 @@ use App\Enums\AdminRole;
 use App\Models\Admin;
 use App\Models\Participant;
 use App\Services\IdentityDocuments;
-use App\Services\Settings;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 
@@ -29,30 +28,21 @@ test('the create admin command rejects weak passwords', function () {
     expect(Admin::count())->toBe(0);
 });
 
-test('the participant password command stores a hash', function () {
-    $this->artisan('uwaka:participant-password')
-        ->expectsQuestion('Nenosiri jipya la washiriki (angalau herufi 8)', 'Morogoro2026')
-        ->expectsQuestion('Rudia nenosiri', 'Morogoro2026')
-        ->assertSuccessful();
-
-    expect(app(Settings::class)->checkParticipantPassword('Morogoro2026'))->toBeTrue();
-});
-
-test('identity documents are purged only after the retention deadline', function () {
+test('identity documents are purged per event after its retention deadline', function () {
     Storage::fake('identity_documents');
-    $participant = Participant::factory()->create();
-    $document = app(IdentityDocuments::class)->store($participant, fakeIdImage());
-    app(Settings::class)->set('retention_deadline', now()->addDay()->toDateString());
+    $expired = selfRegistrationEvent(['retention_deadline' => now()->subDay()->toDateString()]);
+    $current = selfRegistrationEvent(['retention_deadline' => now()->addDay()->toDateString()]);
+
+    $expiredParticipant = Participant::factory()->forEvent($expired)->create();
+    $currentParticipant = Participant::factory()->forEvent($current)->create();
+    $expiredDocument = app(IdentityDocuments::class)->store($expiredParticipant, fakeIdImage());
+    $currentDocument = app(IdentityDocuments::class)->store($currentParticipant, fakeIdImage());
 
     $this->artisan('uwaka:purge-expired-documents', ['--force' => true])->assertSuccessful();
-    Storage::disk('identity_documents')->assertExists($document->storage_path);
 
-    app(Settings::class)->set('retention_deadline', now()->subDay()->toDateString());
-
-    $this->artisan('uwaka:purge-expired-documents', ['--force' => true])->assertSuccessful();
-
-    Storage::disk('identity_documents')->assertMissing($document->storage_path);
-    expect($participant->fresh()->identityDocument)->toBeNull()
-        ->and($participant->fresh())->not->toBeNull();
-    $this->assertDatabaseHas('activity_logs', ['action' => 'retention.documents_purged']);
+    Storage::disk('identity_documents')->assertMissing($expiredDocument->storage_path);
+    Storage::disk('identity_documents')->assertExists($currentDocument->storage_path);
+    expect($expiredParticipant->fresh())->not->toBeNull()
+        ->and($expiredParticipant->fresh()->identityDocument)->toBeNull();
+    $this->assertDatabaseHas('activity_logs', ['action' => 'retention.documents_purged', 'subject_id' => $expired->id]);
 });

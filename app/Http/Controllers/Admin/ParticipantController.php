@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Enums\ContributionStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateParticipantRequest;
 use App\Models\Participant;
@@ -17,46 +16,22 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ParticipantController extends Controller
 {
-    public function index(Request $request): View
-    {
-        Gate::authorize('viewAny', Participant::class);
-
-        $search = mb_substr(trim($request->string('q')->toString()), 0, 100);
-        $status = ContributionStatus::tryFrom($request->string('status')->toString());
-
-        $participants = Participant::query()
-            ->withContributionTotals()
-            ->with('identityDocument:id,participant_id')
-            ->search($search, includePrivateFields: true)
-            ->when($status, fn ($query, ContributionStatus $status) => $query->whereContributionStatus($status))
-            ->latest('registered_at')
-            ->paginate(25)
-            ->withQueryString();
-
-        return view('admin.participants.index', [
-            'participants' => $participants,
-            'search' => $search,
-            'status' => $status,
-        ]);
-    }
-
     public function show(Participant $participant): View
     {
         Gate::authorize('view', $participant);
 
         $participant->load([
+            'event',
+            'member',
             'identityDocument',
-            'contribution',
             'payments' => fn ($query) => $query->with(['recorder:id,name', 'reverser:id,name'])->latest('payment_date')->latest('id'),
-            'editTokens' => fn ($query) => $query->latest('id'),
         ]);
 
         return view('admin.participants.show', [
             'participant' => $participant,
+            'event' => $participant->event,
             'summary' => $participant->contributionSummary(),
-            'activity' => $participant->activityLogs()->with('admin:id,name')->latest('id')->limit(30)->get(),
-            'activeEditToken' => $participant->editTokens->first(fn ($token) => $token->isActive()),
-            'newEditLink' => session('new_edit_link'),
+            'activity' => $participant->activityLogs()->with(['admin:id,name', 'member:id,full_name'])->latest('id')->limit(30)->get(),
         ]);
     }
 
@@ -64,53 +39,47 @@ class ParticipantController extends Controller
     {
         Gate::authorize('update', $participant);
 
-        $participant->load(['identityDocument', 'contribution']);
+        $participant->load(['event', 'member', 'identityDocument']);
 
-        return view('admin.participants.edit', [
-            'participant' => $participant,
-        ]);
+        return view('admin.participants.edit', ['participant' => $participant, 'event' => $participant->event]);
     }
 
     public function update(UpdateParticipantRequest $request, Participant $participant, IdentityDocuments $documents, ActivityLogger $activity): RedirectResponse
     {
         DB::transaction(function () use ($request, $participant, $documents, $activity) {
-            $participant->fill([
+            $member = $participant->member;
+            $member->fill([
                 'full_name' => $request->validated('full_name'),
                 'phone_number' => $request->normalizedPhoneNumber(),
-                'public_display_consent' => $request->boolean('public_display_consent'),
             ]);
+
+            $participant->public_display_consent = $request->boolean('public_display_consent');
+
+            if ($participant->event->contribution_mode->hasObligation()) {
+                $participant->expected_amount = (int) $request->validated('expected_amount');
+            }
 
             if ($participant->isDirty('public_display_consent')) {
                 $participant->consent_recorded_at = now();
             }
 
-            $old = array_intersect_key($participant->getOriginal(), $participant->getDirty());
+            $old = array_intersect_key([...$member->getOriginal(), ...$participant->getOriginal()], [...$member->getDirty(), ...$participant->getDirty()]);
+            $member->save();
             $participant->save();
-            $changes = $participant->getChanges();
+            $changes = [...$member->getChanges(), ...$participant->getChanges()];
             unset($changes['updated_at']);
-
-            $contribution = $participant->contribution()->firstOrNew();
-            $requiredAmount = (int) $request->validated('required_amount');
-
-            if ($contribution->required_amount !== $requiredAmount) {
-                $old['required_amount'] = $contribution->required_amount;
-                $changes['required_amount'] = $requiredAmount;
-                $contribution->required_amount = $requiredAmount;
-                $contribution->save();
-            }
 
             if ($changes !== []) {
                 $activity->log('participant.updated', $participant, $old, $changes);
             }
 
-            if ($request->hasFile('document')) {
-                $documents->store($participant, $request->file('document'));
+            if ($request->validated('document') !== null) {
+                $documents->store($participant, $request->validated('document'));
                 $activity->log('participant.document_replaced', $participant);
             }
         });
 
-        return redirect()->route('admin.participants.show', $participant)
-            ->with('success', 'Taarifa za mshiriki zimehifadhiwa.');
+        return redirect()->route('admin.participants.show', $participant)->with('success', 'Imehifadhiwa.');
     }
 
     public function document(Request $request, Participant $participant, IdentityDocuments $documents, ActivityLogger $activity): StreamedResponse

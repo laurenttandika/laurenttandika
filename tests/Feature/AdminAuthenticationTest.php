@@ -1,21 +1,28 @@
 <?php
 
 use App\Models\Admin;
+use App\Models\Event;
 
-test('guests are redirected away from every administrator page', function (string $method, string $uri) {
-    $this->call($method, $uri)->assertRedirect(route('admin.login'));
+test('guests are redirected away from every administrator page', function (string $method, string $path) {
+    Event::factory()->create(['name' => 'Visiga']);
+
+    $this->call($method, '/admin'.$path)->assertRedirect(route('admin.login'));
 })->with([
-    ['GET', '/admin'],
-    ['GET', '/admin/participants'],
-    ['GET', '/admin/reports'],
-    ['GET', '/admin/exports/excel'],
-    ['GET', '/admin/exports/csv'],
-    ['GET', '/admin/exports/pdf'],
-    ['GET', '/admin/exports/payments'],
-    ['GET', '/admin/settings'],
-    ['PUT', '/admin/settings'],
-    ['GET', '/admin/activity'],
-    ['GET', '/admin/admins'],
+    ['GET', ''],
+    ['GET', '/matukio/jipya'],
+    ['POST', '/matukio'],
+    ['GET', '/matukio/visiga'],
+    ['GET', '/matukio/visiga/washiriki'],
+    ['POST', '/matukio/visiga/washiriki'],
+    ['GET', '/matukio/visiga/matumizi'],
+    ['GET', '/matukio/visiga/ripoti/excel'],
+    ['GET', '/matukio/visiga/ripoti/csv'],
+    ['GET', '/matukio/visiga/ripoti/pdf'],
+    ['GET', '/matukio/visiga/ripoti/malipo'],
+    ['GET', '/wanachama'],
+    ['GET', '/settings'],
+    ['GET', '/activity'],
+    ['GET', '/admins'],
 ]);
 
 test('an administrator can log in with valid credentials', function () {
@@ -27,7 +34,7 @@ test('an administrator can log in with valid credentials', function () {
     $this->assertAuthenticatedAs($admin, 'admin');
     expect($admin->fresh()->last_login_at)->not->toBeNull();
 
-    $this->get(route('admin.dashboard'))->assertOk()->assertSee('Dashibodi');
+    $this->get(route('admin.dashboard'))->assertOk()->assertSee('Matukio');
 });
 
 test('invalid administrator credentials are rejected', function () {
