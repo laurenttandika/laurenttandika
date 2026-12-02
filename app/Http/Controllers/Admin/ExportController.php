@@ -17,7 +17,7 @@ use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * Administrator-only reports per event. Identification documents are never included.
+ * Administrator-only reports per event. Excel includes uploaded document images.
  */
 class ExportController extends Controller
 {
